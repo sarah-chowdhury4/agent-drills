@@ -39,3 +39,40 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+# --- AgentDrills project rules -------------------------------------------
+# create-next-app overwrites this file. Back it up first, then append it again:
+#   Copy-Item .gitignore ../gitignore.keep   (before create-next-app)
+#   Get-Content ../gitignore.keep | Add-Content .gitignore   (after)
+
+# Personal values and secrets
+local/
+.env
+.env*
+.secrets/
+
+# Amplify Gen 3 local state (commit amplify.jsonc and migrations/, not these)
+.amplify/
+amplify.local.json
+
+# Dependencies and builds
+node_modules/
+.next/
+out/
+coverage/
+playwright-report/
+test-results/
+
+# Python, if any helper scripts are added
+.venv/
+__pycache__/
+
+# Archives and model files
+*.zip
+*.tar.gz
+*.pt
+*.pth
+*.ckpt
+
+# OS and editor noise
+.DS_Store
+Thumbs.db

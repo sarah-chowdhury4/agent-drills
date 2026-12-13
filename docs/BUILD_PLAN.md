@@ -21,7 +21,7 @@ This is the master build plan; there is no other copy. Start Claude Code in the 
 - Craft and execution covers the repo and README directly, so treat code organisation and the README as graded work, not afterthoughts.
 - **Product:** AgentDrills, a training app for developers who use AI coding agents. Players review realistic repo files (README, diff, skill file, AGENTS.md, MCP config) and find poisoned lines, or decide whether to approve an agent's action, then see a replay of what the agent would have done. Content comes from real advisories and techniques, drafted by Amazon Bedrock and approved by a human editor.
 - **The developer** works on Windows (PowerShell 7) but everything must also work on macOS and Linux.
-- **Repo folder:** `AgentDrills/` is the repo root. It starts with `.gitignore`, `.gitattributes`, `LICENSE` (MIT, holder still `COPYRIGHT-HOLDER`) and `docs/proof/build-log.md`. The Next.js app is created in it with `--no-src-dir`, so app code lives in `app/`, not `src/app/`. The npm package name is `agentdrills` (npm names can't have capitals).
+- **Repo folder:** `AgentDrills/` is the repo root. It starts with `.gitignore`, `.gitattributes`, `LICENSE` (MIT) and `docs/proof/build-log.md`. The Next.js app is created in it with `--no-src-dir`, so app code lives in `app/`, not `src/app/`. The npm package name is `agentdrills` (npm names can't have capitals).
 
 ## Ground rules
 
@@ -175,7 +175,7 @@ assessment_responses(id PK, user_id, item_id, phase text check (phase in ('pre',
 - [ ] The developer has created the Next.js TypeScript app in the repo folder (`--no-src-dir`). **You** run `aws amplifygen3 local init --type fullstack` and `aws amplifygen3 deploy` through the Amplify skill, so the session is proof the skill built the app. Report the preview URL.
 - [ ] Proof: save the skill-install output in `docs/proof/` (ask the developer for their screenshot), and start `docs/proof/build-log.md`.
 - [ ] Repo files:
-  - `LICENSE`: already MIT; ask the developer for the copyright holder name to replace `COPYRIGHT-HOLDER` rather than guessing it
+  - `LICENSE`: already MIT with the copyright holder filled in; leave it as is
   - `README.md` skeleton (replace the one create-next-app wrote)
   - `.gitignore`: confirm the project block (`local/`, `.env*`, `.amplify/`, `.secrets/`, `amplify.local.json`, `.venv/`, archives) survived create-next-app, which overwrites the file
   - `.gitattributes`: already has `*.sh text eol=lf`

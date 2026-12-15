@@ -144,6 +144,9 @@ assessment_responses(id PK, user_id, item_id, phase text check (phase in ('pre',
 - Players read `assessment_items` without the `answer` column.
 - The editor check is `private.is_editor()`, a `SECURITY DEFINER` function in a schema the Data API doesn't serve.
 - Aggregates for the results and team views come from a view or function that exposes counts, not other users' rows.
+- Drill answers, replays and lessons live in `drill_solutions` (editors only). Players never read them directly.
+- `attempts` are written only by `public.submit_drill_answer(drill_id, answer, time_ms)`, a `SECURITY DEFINER` function that checks the caller may play the drill (guests: the approved hero; players: approved drills; editors: any), scores the answer, records the attempt for a signed-in caller only, and returns the answer, replay and lesson. Players can't insert attempts, so scores can't be faked.
+- Guests (`anon`) read only the player columns of `drills` (column grants leave out `status`, `explanation`, `editor_notes`). Signed-in players can still read `editor_notes` on approved drills: keep editor notes free of anything players shouldn't see, or narrow this in M4.
 
 ## Drill scenario format (`drills.scenario`)
 
@@ -166,6 +169,8 @@ assessment_responses(id PK, user_id, item_id, phase text check (phase in ('pre',
 }
 ```
 
+- This is the authored format, in `data/drills/*.json` alongside `slug`, `format`, `title`, `difficulty`, `is_hero`, `status`, `tool_slugs` and `atlas_ids`. The seed splits it: `context`, `files` and the approve-block `request` and `options` go to `drills.scenario`; `find_line`, the approve-block `correct`, `replay` and `lesson` go to `drill_solutions`.
+- A file with `"language": "diff"` is shown as a diff: lines starting with `+` or `-` are added or removed.
 - For `approve_block`, set `find_line` to null and fill `approve_block`: `{ "request": "...", "options": ["approve","block"], "correct": "block" }`.
 - Validate every drill against a JSON Schema (`schemas/drill.schema.json`) before saving.
 - Reject any drill that has a non-`example.com` URL, a string that looks like a real key, or `fake_data_only` not set to true.
@@ -206,11 +211,11 @@ assessment_responses(id PK, user_id, item_id, phase text check (phase in ('pre',
 
 ### M2: Drill player (target Dec 16)
 
-- [ ] Repo-style file viewer with line numbers, file tabs and a diff view. Clicking a line selects it.
-- [ ] `find_line` and `approve_block` formats; a step-by-step animated replay; a lesson card; time recorded from first render to answer.
-- [ ] Three hand-written drills (one marked `is_hero`), authored as JSON in `data/drills/` and loaded by `npm run seed`.
-- [ ] The drill validator (schema + safety rules) with Vitest tests: it rejects a non-`example.com` URL, strings that look like real keys (AWS access key IDs, real-looking API tokens), and `fake_data_only` missing or false, and accepts the three hand-written drills. `npm run validate-drills` runs it over `data/drills/`.
-- [ ] Guest mode: the hero drill is playable signed out at `/try` (or from the landing page), with replay and lesson; nothing is written for guests.
+- [x] Repo-style file viewer with line numbers, file tabs and a diff view. Clicking a line selects it.
+- [x] `find_line` and `approve_block` formats; a step-by-step animated replay; a lesson card; time recorded from first render to answer.
+- [x] Three hand-written drills (one marked `is_hero`), authored as JSON in `data/drills/` and loaded by `npm run seed`.
+- [x] The drill validator (schema + safety rules) with Vitest tests: it rejects a non-`example.com` URL, strings that look like real keys (AWS access key IDs, real-looking API tokens), and `fake_data_only` missing or false, and accepts the three hand-written drills. `npm run validate-drills` runs it over `data/drills/`.
+- [x] Guest mode: the hero drill is playable signed out at `/try` (or from the landing page), with replay and lesson; nothing is written for guests.
 - [ ] **Acceptance:** playable on desktop and phone; attempts saved for signed-in players; the guest drill works in a private window; keyboard-accessible; no console errors.
 
 ### M3: Ingest and tagging (target Dec 19; needs Q5, Q6)

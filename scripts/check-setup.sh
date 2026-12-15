@@ -76,6 +76,11 @@ for line in 'local/' '.env*' '.amplify/' '.secrets/' 'amplify.local.json' '.venv
 done
 [ -z "$missing_ignore" ] && pass ".gitignore project block present"
 
+# --- Smoke test: every drill passes the schema and the safety rules
+if [ ! -d node_modules ]; then warn "dependencies not installed; drill check skipped" "run: npm ci"
+elif npm run --silent validate-drills >/dev/null 2>&1; then pass "drills valid (npm run validate-drills)"
+else fail "a drill in data/drills/ fails validation" "run: npm run validate-drills   (it names the file and the rule)"; fi
+
 # --- Settings
 if [ -n "$BEDROCK_MODEL_ID" ]; then pass "BEDROCK_MODEL_ID set"
 else warn "BEDROCK_MODEL_ID not set" "optional; the drafting job uses its documented default (docs/BUILD_PLAN.md)"; fi

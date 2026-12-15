@@ -48,9 +48,12 @@ aws amplifygen3 local run
 In a second terminal, in the same folder:
 
 ```
-npm run seed    # loads the tools catalog from data/tools.json
-npm test        # row level security tests against the local stack
+npm run seed              # loads the tools catalog and the drills in data/drills/
+npm test                  # drill validator tests, plus row level security tests against the local stack
+npm run validate-drills   # checks every drill against the schema and the safety rules
 ```
+
+Then open http://localhost:3000/try to play the sample drill without an account.
 
 To make an account an editor (after it has signed up): `npm run set-editor -- <email>`.
 

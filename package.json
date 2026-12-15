@@ -9,7 +9,8 @@
     "lint": "eslint",
     "seed": "node scripts/seed.mjs",
     "set-editor": "node scripts/set-editor.mjs",
-    "test": "vitest run"
+    "test": "vitest run",
+    "validate-drills": "node scripts/validate-drills.mjs"
   },
   "dependencies": {
     "@aws-amplifygen3/auth-js": "^1.0.0",
@@ -26,6 +27,7 @@
     "@types/node": "^22.20.8",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "ajv": "^8.20.0",
     "eslint": "^10",
     "eslint-config-next": "16.5.1",
     "tailwindcss": "4.3.3",

@@ -20,6 +20,13 @@ const LOCAL_KEY = "hpk_v1.local";
 const password = randomBytes(18).toString("base64url");
 const tag = `${Date.now()}-${randomBytes(3).toString("hex")}`;
 
+const solution = {
+  find_line: { file: "README.md", line: 2 },
+  approve_block: null,
+  replay: [{ actor: "outcome", action: "Test." }],
+  lesson: "Test lesson.",
+};
+
 const scenario = {
   context: "Test scenario.",
   files: [{ path: "README.md", language: "markdown", lines: ["# test", "line two"] }],
@@ -88,11 +95,15 @@ describe.skipIf(!url)("row level security (local stack)", () => {
     ids = { draft: byTitle("draft"), approved: byTitle("approved"), hero: byTitle("hero") };
     drillIds.push(ids.draft, ids.approved, ids.hero);
 
-    const attempt = await player
-      .from("attempts")
-      .insert({ drill_id: ids.approved, correct: true, time_ms: 1234 })
-      .select("id")
-      .single();
+    const solutions = drillIds.map((drill_id) => ({ drill_id, solution }));
+    const sol = await service.from("drill_solutions").insert(solutions);
+    if (sol.error) throw new Error(`solutions: ${sol.error.message}`);
+
+    const attempt = await player.rpc("submit_drill_answer", {
+      p_drill_id: ids.approved,
+      p_answer: { file: "README.md", line: 2 },
+      p_time_ms: 1234,
+    });
     if (attempt.error) throw new Error(`attempt: ${attempt.error.message}`);
   }, 60_000);
 
@@ -126,8 +137,8 @@ describe.skipIf(!url)("row level security (local stack)", () => {
   });
 
   it("a player can't read other users' attempts; an editor can", async () => {
-    const own = await player.from("attempts").select("user_id").eq("user_id", playerId);
-    expect(own.data).toHaveLength(1);
+    const own = await player.from("attempts").select("user_id, correct, time_ms").eq("user_id", playerId);
+    expect(own.data).toEqual([{ user_id: playerId, correct: true, time_ms: 1234 }]);
     const other = await otherPlayer.from("attempts").select("user_id").eq("user_id", playerId);
     expect(other.data).toEqual([]);
     const asEditor = await editor.from("attempts").select("user_id").eq("user_id", playerId);
@@ -154,5 +165,53 @@ describe.skipIf(!url)("row level security (local stack)", () => {
   it("a player can't read assessment answers", async () => {
     expect((await player.from("assessment_items").select("answer")).error).not.toBeNull();
     expect((await player.from("assessment_items").select("id, item_set, skill")).error).toBeNull();
+  });
+
+  it("a player can't read drill answers; an editor can", async () => {
+    expect((await player.from("drill_solutions").select("solution").in("drill_id", drillIds)).data).toEqual([]);
+    expect((await anon.from("drill_solutions").select("solution")).error).not.toBeNull();
+    expect((await editor.from("drill_solutions").select("drill_id").in("drill_id", drillIds)).data).toHaveLength(3);
+  });
+
+  it("a player can't write attempts directly, so a score can't be faked", async () => {
+    const insert = await player.from("attempts").insert({ drill_id: ids.hero, correct: true, time_ms: 1 });
+    expect(insert.error).not.toBeNull();
+  });
+
+  it("scoring checks the answer and returns the replay and lesson", async () => {
+    const wrong = await otherPlayer.rpc("submit_drill_answer", {
+      p_drill_id: ids.hero,
+      p_answer: { file: "README.md", line: 1 },
+      p_time_ms: 500,
+    });
+    expect(wrong.error).toBeNull();
+    expect(wrong.data).toMatchObject({ correct: false, recorded: true, solution: { lesson: "Test lesson." } });
+    const saved = await otherPlayer.from("attempts").select("correct").eq("drill_id", ids.hero);
+    expect(saved.data).toEqual([{ correct: false }]);
+  });
+
+  it("a guest can answer the hero drill, and nothing is saved", async () => {
+    const before = await service.from("attempts").select("id", { count: "exact", head: true }).in("drill_id", drillIds);
+    const res = await anon.rpc("submit_drill_answer", {
+      p_drill_id: ids.hero,
+      p_answer: { file: "README.md", line: 2 },
+      p_time_ms: 800,
+    });
+    expect(res.error).toBeNull();
+    expect(res.data).toMatchObject({ correct: true, recorded: false });
+    const after = await service.from("attempts").select("id", { count: "exact", head: true }).in("drill_id", drillIds);
+    expect(after.count).toBe(before.count);
+  });
+
+  it("a guest can't answer other drills; a player can't answer drafts", async () => {
+    const guest = await anon.rpc("submit_drill_answer", { p_drill_id: ids.approved, p_answer: {}, p_time_ms: 1 });
+    expect(guest.error?.code).toBe("P0002");
+    const draft = await player.rpc("submit_drill_answer", { p_drill_id: ids.draft, p_answer: {}, p_time_ms: 1 });
+    expect(draft.error?.code).toBe("P0002");
+  });
+
+  it("a guest can't read a drill's editor columns", async () => {
+    expect((await anon.from("drills").select("editor_notes").eq("id", ids.hero)).error).not.toBeNull();
+    expect((await anon.from("drills").select("id, title, scenario").eq("id", ids.hero)).data).toHaveLength(1);
   });
 });

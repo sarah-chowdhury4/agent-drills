@@ -60,6 +60,14 @@ $missing = @('local/', '.env*', '.amplify/', '.secrets/', 'amplify.local.json', 
 if ($missing) { foreach ($m in $missing) { Fail ".gitignore is missing '$m'" "add the line '$m' to .gitignore" } }
 else { Pass '.gitignore project block present' }
 
+# --- Smoke test: every drill passes the schema and the safety rules
+if (-not (Test-Path node_modules)) { Warn 'dependencies not installed; drill check skipped' 'run: npm ci' }
+else {
+    npm run --silent validate-drills *> $null
+    if ($LASTEXITCODE -eq 0) { Pass 'drills valid (npm run validate-drills)' }
+    else { Fail 'a drill in data/drills/ fails validation' 'run: npm run validate-drills   (it names the file and the rule)' }
+}
+
 # --- Settings
 if ($env:BEDROCK_MODEL_ID) { Pass 'BEDROCK_MODEL_ID set' }
 else { Warn 'BEDROCK_MODEL_ID not set' 'optional; the drafting job uses its documented default (docs/BUILD_PLAN.md)' }

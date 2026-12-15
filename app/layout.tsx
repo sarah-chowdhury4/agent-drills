@@ -27,11 +27,16 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
       <body className="min-h-full flex flex-col">
-        <header className="flex items-center justify-between border-b border-zinc-200 px-6 py-3 dark:border-zinc-800">
+        <header className="flex items-center justify-between gap-4 border-b border-zinc-200 px-4 py-3 sm:px-6 dark:border-zinc-800">
           <Link href="/" className="font-semibold">
             AgentDrills
           </Link>
-          <AccountMenu />
+          <nav className="flex items-center gap-4 text-sm">
+            <Link href="/drills" className="hover:underline">
+              Drills
+            </Link>
+            <AccountMenu />
+          </nav>
         </header>
         {children}
       </body>

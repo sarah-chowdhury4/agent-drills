@@ -31,11 +31,9 @@ const scenario = {
 };
 
 describe.skipIf(!url)("row level security (local stack)", () => {
-  const admin = createServerAdmin({ baseUrl: `${url}/auth` });
-  const service: Client = createClient(url!, {
-    awsCredentialsProvider: async () => ({ accessKeyId: "local", secretAccessKey: "local" }),
-  });
-  const anon: Client = createClient(url!, LOCAL_KEY);
+  // Clients are made in beforeAll: a skipped describe still runs its body, and CI has no URL.
+  let admin: ReturnType<typeof createServerAdmin>;
+  let service: Client, anon: Client;
   const userIds: string[] = [];
   const drillIds: number[] = [];
   let sourceItemId: number;
@@ -57,6 +55,11 @@ describe.skipIf(!url)("row level security (local stack)", () => {
   }
 
   beforeAll(async () => {
+    admin = createServerAdmin({ baseUrl: `${url}/auth` });
+    service = createClient(url!, {
+      awsCredentialsProvider: async () => ({ accessKeyId: "local", secretAccessKey: "local" }),
+    });
+    anon = createClient(url!, LOCAL_KEY);
     const p = await signedIn("player");
     player = p.client;
     playerId = p.id;

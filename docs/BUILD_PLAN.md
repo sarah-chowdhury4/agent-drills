@@ -130,7 +130,7 @@ drills(id PK, source_item_id FK null, format text check (format in ('find_line',
 attempts(id PK, user_id, drill_id, correct boolean, time_ms int, created_at)
 
 -- pre/post tests: set 'A' and set 'B' test the same skills with different scenarios
-assessment_items(id PK, set text check (set in ('A','B')), skill text, scenario jsonb, answer jsonb)
+assessment_items(id PK, item_set text check (item_set in ('A','B')), skill text, scenario jsonb, answer jsonb)
 assessment_responses(id PK, user_id, item_id, phase text check (phase in ('pre','post')),
                      correct boolean, time_ms int, created_at)
 ```
@@ -138,7 +138,11 @@ assessment_responses(id PK, user_id, item_id, phase text check (phase in ('pre',
 **RLS rules:**
 - Players read `drills` where `status = 'approved'` only.
 - Editors read and write all drills and `source_items`.
-- Users read and write only their own `user_tools`, `attempts`, `assessment_responses` and `profiles` (except `role`, which only editors change).
+- Users read and write only their own `user_tools`, `attempts`, `assessment_responses` and `profiles`. Editors can also read `attempts`, `assessment_responses` and `profiles` for review and the study report.
+- `profiles.role` is never writable by a client (column grants leave it out); only `npm run set-editor` changes it, as service_role.
+- Guests (`anon`) read only the approved hero drill and the `tools` catalog.
+- Players read `assessment_items` without the `answer` column.
+- The editor check is `private.is_editor()`, a `SECURITY DEFINER` function in a schema the Data API doesn't serve.
 - Aggregates for the results and team views come from a view or function that exposes counts, not other users' rows.
 
 ## Drill scenario format (`drills.scenario`)
@@ -196,9 +200,9 @@ assessment_responses(id PK, user_id, item_id, phase text check (phase in ('pre',
 
 ### M1: Backend, auth, roles (target Dec 13)
 
-- [ ] Migrations for all tables above, with RLS. Seed `tools` from `data/tools.json` (about 30 common agents, MCP servers and skills; mark it as editable).
-- [ ] Sign-up/sign-in pages; a profile row is created on first sign-in. An editor is set by `npm run set-editor -- <user-email>`, never from the UI.
-- [ ] **Acceptance:** tests prove a player can't read draft drills or other users' attempts, and an editor can.
+- [x] Migrations for all tables above, with RLS. Seed `tools` from `data/tools.json` (about 30 common agents, MCP servers and skills; mark it as editable).
+- [x] Sign-up/sign-in pages; a profile row is created on first sign-in. An editor is set by `npm run set-editor -- <user-email>`, never from the UI. Email verification is off (study-friendly); `set-editor` refuses an unverified email, so verify the editor first with `aws amplifygen3 backend user edit --email <email> --email-verified`.
+- [x] **Acceptance:** tests prove a player can't read draft drills or other users' attempts, and an editor can (`tests/rls.integration.test.ts`, run against the local stack; skipped in CI).
 
 ### M2: Drill player (target Dec 16)
 

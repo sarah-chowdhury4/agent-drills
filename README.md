@@ -43,7 +43,16 @@ npm ci
 aws amplifygen3 local run
 ```
 
-`local run` starts the backend (Postgres, sign-in and the Data API) in Docker, then the Next.js dev server. The commands are the same on every OS.
+`local run` starts the backend (Postgres, sign-in and the Data API) in Docker, applies the migrations in `migrations/`, then starts the Next.js dev server at http://localhost:3000. The commands are the same on every OS.
+
+In a second terminal, in the same folder:
+
+```
+npm run seed    # loads the tools catalog from data/tools.json
+npm test        # row level security tests against the local stack
+```
+
+To make an account an editor (after it has signed up): `npm run set-editor -- <email>`.
 
 ## How the Amplify skill was used
 

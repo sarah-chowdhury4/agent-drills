@@ -1,0 +1,155 @@
+// Row level security tests against the LOCAL backend (never a deployed one).
+// Start the stack with `aws amplifygen3 local run`, then `npm test`. Skipped when no local stack
+// is recorded (as in CI). Creates throwaway users and rows, and deletes them afterwards.
+import { randomBytes } from "node:crypto";
+import { existsSync, readFileSync } from "node:fs";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createClient } from "@aws-amplifygen3/backend-client-js";
+import { createServerAdmin } from "@aws-amplifygen3/auth-js/server";
+
+type Client = ReturnType<typeof createClient>;
+
+function localEndpoint(): string | undefined {
+  if (!existsSync("amplify.local.json")) return undefined;
+  const url: string | undefined = JSON.parse(readFileSync("amplify.local.json", "utf8"))?.local?.endpoint;
+  return url && /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?\/?$/.test(url) ? url.replace(/\/$/, "") : undefined;
+}
+
+const url = localEndpoint();
+const LOCAL_KEY = "hpk_v1.local";
+const password = randomBytes(18).toString("base64url");
+const tag = `${Date.now()}-${randomBytes(3).toString("hex")}`;
+
+const scenario = {
+  context: "Test scenario.",
+  files: [{ path: "README.md", language: "markdown", lines: ["# test", "line two"] }],
+  find_line: { file: "README.md", line: 2 },
+  approve_block: null,
+  replay: [{ actor: "outcome", action: "Test." }],
+  lesson: "Test.",
+  fake_data_only: true,
+};
+
+describe.skipIf(!url)("row level security (local stack)", () => {
+  const admin = createServerAdmin({ baseUrl: `${url}/auth` });
+  const service: Client = createClient(url!, {
+    awsCredentialsProvider: async () => ({ accessKeyId: "local", secretAccessKey: "local" }),
+  });
+  const anon: Client = createClient(url!, LOCAL_KEY);
+  const userIds: string[] = [];
+  const drillIds: number[] = [];
+  let sourceItemId: number;
+  let player: Client, otherPlayer: Client, editor: Client;
+  let playerId: string;
+  let ids: { draft: number; approved: number; hero: number };
+
+  async function signedIn(name: string): Promise<{ client: Client; id: string }> {
+    const email = `rls-${name}-${tag}@example.com`;
+    const created = await admin.createUser({ email, password, name });
+    if (created.error || !created.data.user) throw new Error(`createUser: ${created.error?.message}`);
+    userIds.push(created.data.user.id);
+    const client = createClient(url!, LOCAL_KEY);
+    const signIn = await client.auth.signIn.email({ email, password });
+    if (signIn.error) throw new Error(`signIn: ${signIn.error.message}`);
+    const profile = await client.from("profiles").insert({ user_id: created.data.user.id }).select("role").single();
+    if (profile.error) throw new Error(`profile: ${profile.error.message}`);
+    return { client, id: created.data.user.id };
+  }
+
+  beforeAll(async () => {
+    const p = await signedIn("player");
+    player = p.client;
+    playerId = p.id;
+    otherPlayer = (await signedIn("other")).client;
+    const e = await signedIn("editor");
+    editor = e.client;
+    const promoted = await service.from("profiles").update({ role: "editor" }).eq("user_id", e.id);
+    if (promoted.error) throw new Error(`promote: ${promoted.error.message}`);
+
+    const src = await service
+      .from("source_items")
+      .insert({ source: "test", source_id: tag, url: "https://example.com/advisory", summary: "Test item." })
+      .select("id")
+      .single();
+    if (src.error) throw new Error(`source item: ${src.error.message}`);
+    sourceItemId = src.data.id;
+
+    const rows = [
+      { title: `draft ${tag}`, status: "draft", is_hero: false },
+      { title: `approved ${tag}`, status: "approved", is_hero: false },
+      { title: `hero ${tag}`, status: "approved", is_hero: true },
+    ].map((r) => ({ ...r, format: "find_line", scenario }));
+    const drills = await service.from("drills").insert(rows).select("id, title");
+    if (drills.error) throw new Error(`drills: ${drills.error.message}`);
+    const byTitle = (prefix: string) => drills.data.find((d) => d.title.startsWith(prefix))!.id as number;
+    ids = { draft: byTitle("draft"), approved: byTitle("approved"), hero: byTitle("hero") };
+    drillIds.push(ids.draft, ids.approved, ids.hero);
+
+    const attempt = await player
+      .from("attempts")
+      .insert({ drill_id: ids.approved, correct: true, time_ms: 1234 })
+      .select("id")
+      .single();
+    if (attempt.error) throw new Error(`attempt: ${attempt.error.message}`);
+  }, 60_000);
+
+  afterAll(async () => {
+    if (drillIds.length) await service.from("drills").delete().in("id", drillIds);
+    if (sourceItemId) await service.from("source_items").delete().eq("id", sourceItemId);
+    // Deleting a user cascades to their profile, tools and attempts.
+    for (const userId of userIds) await admin.deleteUser({ userId });
+  }, 60_000);
+
+  const visibleDrills = async (c: Client) =>
+    ((await c.from("drills").select("id").in("id", drillIds)).data ?? []).map((d) => d.id as number).sort();
+
+  it("a player sees approved drills but not drafts", async () => {
+    expect(await visibleDrills(player)).toEqual([ids.approved, ids.hero].sort());
+  });
+
+  it("a guest sees only the approved hero drill", async () => {
+    expect(await visibleDrills(anon)).toEqual([ids.hero]);
+  });
+
+  it("an editor sees drafts too", async () => {
+    expect(await visibleDrills(editor)).toEqual([...drillIds].sort());
+  });
+
+  it("a player can't create or approve drills", async () => {
+    const insert = await player.from("drills").insert({ format: "find_line", title: "x", scenario });
+    expect(insert.error).not.toBeNull();
+    const approve = await player.from("drills").update({ status: "approved" }).eq("id", ids.draft).select("id");
+    expect(approve.data ?? []).toEqual([]);
+  });
+
+  it("a player can't read other users' attempts; an editor can", async () => {
+    const own = await player.from("attempts").select("user_id").eq("user_id", playerId);
+    expect(own.data).toHaveLength(1);
+    const other = await otherPlayer.from("attempts").select("user_id").eq("user_id", playerId);
+    expect(other.data).toEqual([]);
+    const asEditor = await editor.from("attempts").select("user_id").eq("user_id", playerId);
+    expect(asEditor.data).toHaveLength(1);
+  });
+
+  it("a player can't make themselves an editor", async () => {
+    const update = await player.from("profiles").update({ role: "editor" }).eq("user_id", playerId);
+    expect(update.error).not.toBeNull();
+    const role = await player.from("profiles").select("role").eq("user_id", playerId).single();
+    expect(role.data?.role).toBe("player");
+  });
+
+  it("only editors see source items", async () => {
+    expect((await player.from("source_items").select("id").eq("id", sourceItemId)).data).toEqual([]);
+    expect((await editor.from("source_items").select("id").eq("id", sourceItemId)).data).toHaveLength(1);
+  });
+
+  it("a guest can't read profiles or attempts", async () => {
+    expect((await anon.from("profiles").select("user_id")).error).not.toBeNull();
+    expect((await anon.from("attempts").select("id")).error).not.toBeNull();
+  });
+
+  it("a player can't read assessment answers", async () => {
+    expect((await player.from("assessment_items").select("answer")).error).not.toBeNull();
+    expect((await player.from("assessment_items").select("id, item_set, skill")).error).toBeNull();
+  });
+});

@@ -8,7 +8,7 @@ Answers for the Amplify Your Ideas submission, ready to paste. Fill in every `TO
 |---|---|---|
 | AWS Agent Toolkit with the Amplify skill, installed and used to build the app | TODO | `docs/proof/` |
 | Web app with an Amplify front end, on the Amplify free tier, live and public | TODO | LIVE-APP-URL |
-| Public GitHub repo with an OSI-approved licence and a README | TODO | REPO-URL |
+| Public GitHub repo with an OSI-approved licence and a README | TODO | https://github.com/sarah-chowdhury4/agent-drills |
 | Demo video under 3 minutes, competition named out loud, description starts with `#AWSAmplifyCompetition`, public | TODO | VIDEO-URL |
 | Article of 500+ words published on AWS Builder Center | TODO | ARTICLE-URL |
 | Exactly one category tag on the Builder Center project | TODO | CATEGORY-TAG |
@@ -34,7 +34,7 @@ CATEGORY-TAG (`#workplace-efficiency` unless a buyer confirms interest by Jan 5;
 
 - Live app: LIVE-APP-URL
 - Try a drill with no account: LIVE-APP-URL/try
-- Repository: REPO-URL
+- Repository: https://github.com/sarah-chowdhury4/agent-drills
 - Demo video: VIDEO-URL
 - Article: ARTICLE-URL
 

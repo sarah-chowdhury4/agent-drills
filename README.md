@@ -1,6 +1,6 @@
 # AgentDrills
 
-[![CI](https://github.com/GITHUB-USERNAME/agentdrills/actions/workflows/ci.yml/badge.svg)](https://github.com/GITHUB-USERNAME/agentdrills/actions/workflows/ci.yml)
+[![CI](https://github.com/sarah-chowdhury4/agent-drills/actions/workflows/ci.yml/badge.svg)](https://github.com/sarah-chowdhury4/agent-drills/actions/workflows/ci.yml)
 
 Short weekly drills that train developers to spot poisoned files and risky actions before their AI coding agent acts on them.
 
@@ -37,8 +37,8 @@ Sign the AWS CLI in with `aws login` (or your usual credentials).
 ### Run locally
 
 ```
-git clone https://github.com/GITHUB-USERNAME/agentdrills.git
-cd agentdrills
+git clone https://github.com/sarah-chowdhury4/agent-drills.git
+cd agent-drills
 npm ci
 aws amplifygen3 local run
 ```

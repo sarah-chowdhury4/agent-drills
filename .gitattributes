@@ -1,3 +1,5 @@
 * text=auto
 *.sh text eol=lf
 *.ps1 text eol=crlf
+# Migrations are checksummed byte for byte: keep them LF on every OS.
+migrations/*.sql text eol=lf

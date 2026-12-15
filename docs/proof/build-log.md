@@ -5,3 +5,4 @@ The contest rules require the AWS Agent Toolkit's Amplify skill to be installed 
 | Date | Milestone | What the agent did | Amplify commands run | Screenshot |
 |---|---|---|---|---|
 | 2026-12-12 | M0 | Installed the Amplify skill (v3) for Claude Code, Cursor and OpenCode | `aws agent-toolkit add-skill --skill-name aws-amplify` | [2026-12-12-skill-install.png](2026-12-12-skill-install.png) |
+| 2026-12-15 | M0 | Claude Code, using the Amplify skill: scaffolded the Gen 3 fullstack config (Postgres, sign-in, Data API), built locally, then created the app and deployed frontend and backend to `preview` (backend READY, site answered 200) | `aws amplifygen3 app list`, `aws amplifygen3 local init --type fullstack --app agentdrills`, `aws amplifygen3 deploy` | 2026-12-15-M0.png (to add) |

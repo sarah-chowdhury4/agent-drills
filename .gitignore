@@ -76,3 +76,5 @@ __pycache__/
 # OS and editor noise
 .DS_Store
 Thumbs.db
+
+/amplify.local.json

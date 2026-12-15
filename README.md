@@ -1,36 +1,54 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# AgentDrills
 
-## Getting Started
+[![CI](https://github.com/GITHUB-USERNAME/agentdrills/actions/workflows/ci.yml/badge.svg)](https://github.com/GITHUB-USERNAME/agentdrills/actions/workflows/ci.yml)
 
-First, run the development server:
+Short weekly drills that train developers to spot poisoned files and risky actions before their AI coding agent acts on them.
 
-```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+**Live app:** LIVE-APP-URL · **Video:** VIDEO-LINK · **Article:** ARTICLE-LINK
+
+> Work in progress, built during the AWS "Amplify Your Ideas" competition (Dec 2026 – Jan 2027).
+
+## The problem
+
+TODO
+
+## Try it in 60 seconds
+
+TODO: live URL and the signed-out guest drill.
+
+## Getting started
+
+### Prerequisites
+
+| Tool | Version | Windows | macOS | Linux |
+|---|---|---|---|---|
+| Node.js | 22.12 or later | [nodejs.org](https://nodejs.org/) installer | `brew install node@22` | your package manager or [nodejs.org](https://nodejs.org/) |
+| AWS CLI v2 | 2.43.0 or later | [AWS CLI installer](https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html) | same page | same page |
+| Docker | Docker Desktop or Engine, running | [Docker Desktop](https://docs.docker.com/get-docker/) | same page | same page |
+
+Sign the AWS CLI in with `aws login` (or your usual credentials).
+
+### Check your setup
+
+| Windows (PowerShell) | macOS / Linux |
+|---|---|
+| `.\scripts\check-setup.ps1` | `./scripts/check-setup.sh` |
+
+### Run locally
+
+```
+git clone https://github.com/GITHUB-USERNAME/agentdrills.git
+cd agentdrills
+npm ci
+aws amplifygen3 local run
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+`local run` starts the backend (Postgres, sign-in and the Data API) in Docker, then the Next.js dev server. The commands are the same on every OS.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+## How the Amplify skill was used
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+See [docs/proof/](docs/proof/build-log.md).
 
-## Learn More
+## License
 
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+[MIT](LICENSE)

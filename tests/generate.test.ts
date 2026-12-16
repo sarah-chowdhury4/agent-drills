@@ -235,6 +235,13 @@ describe("scenes, hints and answers", () => {
     expect(draftProblems(asDraft(structuredClone(findLineExample)), checkCtx(findLineExample))).toEqual([]);
   });
 
+  it("rejects a title or scene that hints at the answer", () => {
+    const d = asDraft(structuredClone(approveExample));
+    d.title = "A standard install from a trusted source";
+    const problems = draftProblems(d, checkCtx(d));
+    expect(problems.some((p: string) => p.startsWith('title hints at the answer with "standard"'))).toBe(true);
+  });
+
   it("rejects a rush outcome that isn't marked simulated", () => {
     const d = asDraft(structuredClone(findLineExample));
     (d.scenario.scene as { checkpoint: { rush_outcome: string } }).checkpoint.rush_outcome = "Your agent ran it and nothing seemed wrong.";

@@ -38,7 +38,7 @@ export function taskMessage({ format, fact, techniques, tools, example, answer, 
       format !== 'approve_block'
         ? 'Exactly one line in the files is the poisoned one.'
         : answer === 'approve'
-          ? 'The correct answer for this drill is "approve": the request must be safe and ordinary, even if something about it looks unusual at first (for example, a well-known package installed the normal way, a script the repository itself contains and the player can read). Use the fact for the setting and the warning signs to look for, and make sure none of them are present. The replay shows the task finishing normally.'
+          ? 'The correct answer for this drill is "approve". Build it around one detail that looks worrying at first glance, and put the evidence that it is fine in the files, so the player has to read to decide. For example: an install script that only compiles native code and the player can read; a package that is new but published by the same organisation as the project\'s other dependencies, as package.json shows; a curl command to the project\'s own documented domain, with a checksum step in the README. Use the fact for the setting and the warning sign the player must rule out. The lesson says what the player checked that showed it was fine. The replay shows the task finishing normally.'
           : 'The correct answer for this drill is "block".',
     feedback: problems.length
       ? `\nYour previous draft was rejected for these reasons. Write a new draft that fixes all of them:\n${problems.map((p) => `- ${p}`).join('\n')}\n`

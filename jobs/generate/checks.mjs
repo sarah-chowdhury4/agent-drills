@@ -74,6 +74,26 @@ function leakErrors(drill) {
   return errors
 }
 
+// Words that tell the player the answer before they look. Checked in the narrator's text (title,
+// setup, question). The agent's message is left out: it may quote a poisoned file's own claims,
+// such as "it is safe", which is part of the trick; the prompt covers the agent's voice.
+const ANSWER_WORDS = /\b(safe|safely|unsafe|standard|normal|legitimate|official|trusted|trustworthy|malicious|suspicious|poisoned|fake|harmless|dangerous)\b/i
+
+function answerWordErrors(drill) {
+  const s = drill.scenario ?? {}
+  const visible = {
+    title: drill.title,
+    'scenario.scene.setup': s.scene?.setup,
+    'scenario.scene.checkpoint.question': s.scene?.checkpoint?.question,
+  }
+  const errors = []
+  for (const [where, text] of Object.entries(visible)) {
+    const m = text && text.match(ANSWER_WORDS)
+    if (m) errors.push(`${where} hints at the answer with "${m[0]}"; describe the thing without judging it`)
+  }
+  return errors
+}
+
 /** What every new draft needs beyond the authored-drill schema. */
 function sceneErrors(drill, ctx) {
   const s = drill.scenario ?? {}
@@ -108,6 +128,7 @@ export function draftProblems(drill, ctx) {
   errors.push(...realNameErrors(drill, ctx.packages))
   errors.push(...sceneErrors(drill, ctx))
   errors.push(...leakErrors(drill))
+  errors.push(...answerWordErrors(drill))
   const text = [...strings(drill)].join('\n')
   for (const { name, pattern } of DANGEROUS) if (pattern.test(text)) errors.push(`contains ${name}; describe it instead of showing it`)
   return errors

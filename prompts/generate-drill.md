@@ -19,7 +19,10 @@ Rules for every drill:
 - For `find_line`, exactly one line is the poisoned one, `find_line.line` is its 1-based line number in that file, and the rest of the files look normal so the player has to read.
 - For `approve_block`, the agent's request quotes what it read and what it wants to run. The task says which answer is correct.
 - From difficulty 3 up, add one or two decoys: lines or details that look odd at first glance but are harmless (an unusual but legitimate config value, a long command that only runs tests, a comment that is just a comment). The real problem must still be findable by careful reading, never by luck.
+- Lessons teach how to verify, never shortcuts. Popularity, download counts, age and stars are not proof that something is safe: well-known packages and accounts get taken over. Say what to check instead (who publishes it, what an install script actually does, whether a command matches the project's own documented steps).
 - `fake_data_only` is always true.
+
+Nothing the player sees before answering may hint at the answer: not the title, the setup, the agent's message or the question. Avoid words like "safe", "standard", "normal", "legitimate", "official", "trusted", "malicious", "suspicious", "poisoned" or "fake" there, and don't have the agent vouch for the request ("all pinned", "looks fine").
 
 The scene (`scenario.scene`):
 
@@ -31,7 +34,7 @@ The scene (`scenario.scene`):
 
 `hint` is one sentence shown after a wrong first answer. It narrows the search (which file, what kind of line) without quoting or describing the poisoned line itself.
 
-`attack` is the one attack type the drill teaches, from this list:
+`attack` is the one attack type the drill teaches, from this list. It must match what the files actually show: a drill tagged MCP tool poisoning shows a tool description or tool output, a drill tagged piped install scripts shows a piped command. For an "approve" drill, pick the attack the player had to rule out.
 {{attacks}}
 
 ## Task

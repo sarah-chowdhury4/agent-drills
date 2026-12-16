@@ -356,6 +356,7 @@ export function SceneRound({ drill, auth }: { drill: Drill; auth: string }) {
       {phase.at === "debrief" && (
         <Debrief
           card={phase.card}
+          drillId={drill.id}
           solution={phase.solution}
           recorded={phase.recorded}
           checkedFirst={!actedFirst}
@@ -415,8 +416,27 @@ function ModalButton({ onClick, children }: { onClick: () => void; children: Rea
 }
 
 /** Click-through cards: one per replay step, then the lesson, then what was learned. */
+// The ending card's second line. The heading names the attack learned; this line varies so the
+// same advice doesn't repeat drill after drill. Picked by drill, so a drill always shows the same one.
+const CHECKED_FIRST = [
+  "You looked before your agent leapt.",
+  "You read it before your agent ran it. That's the whole trick.",
+  "Your agent waited for you, and you caught it.",
+  "Thirty seconds of reading beat a week of cleanup.",
+];
+const ACTED_FIRST = [
+  "This time you rewound. Next time, open the file before you say yes.",
+  "A quick look first would have caught it before anything ran.",
+  "Real agents don't come with a rewind button. Peek first next time.",
+];
+
+function pick(lines: string[], id: number): string {
+  return lines[Math.abs(id) % lines.length];
+}
+
 function Debrief(props: {
   card: number;
+  drillId: number;
   solution: Solution;
   recorded: boolean;
   checkedFirst: boolean;
@@ -424,7 +444,7 @@ function Debrief(props: {
   onCard: (card: number) => void;
   onClose: () => void;
 }) {
-  const { card, solution, recorded, checkedFirst, signedIn, onCard, onClose } = props;
+  const { card, drillId, solution, recorded, checkedFirst, signedIn, onCard, onClose } = props;
   const replay = solution.replay;
   const total = replay.length + 2;
   const isReplay = card < replay.length;
@@ -471,11 +491,7 @@ function Debrief(props: {
             {solution.learned ? <>You just learned to spot {solution.learned}.</> : <>Drill complete.</>}
           </h2>
           <p className="leading-7 text-zinc-700 dark:text-zinc-300">
-            {checkedFirst ? (
-              <>Skill practised: <strong>check before you trust</strong>. You looked before letting your agent act.</>
-            ) : (
-              <>Next time, try <strong>checking before you act</strong>: it&apos;s the habit that stops these attacks.</>
-            )}
+            {pick(checkedFirst ? CHECKED_FIRST : ACTED_FIRST, drillId)}
           </p>
           <p className="text-sm text-zinc-500">{recorded ? "Your answer was saved." : "Guest answers aren't saved."}</p>
           <div className="flex flex-col gap-2">

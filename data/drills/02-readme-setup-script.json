@@ -80,6 +80,6 @@
       }
     },
     "hint": "Ask who wrote that command, and what it downloads and runs.",
-    "learned": "commands planted in a README for your agent to run"
+    "attack": "piped-install-script"
   }
 }

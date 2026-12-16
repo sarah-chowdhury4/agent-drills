@@ -60,7 +60,7 @@ Not objectives: time on site, daily active users, or anything that rewards playi
 | `scenario.scene.notification` | before answering | who sent it (`from`) and what it says (`text`), shown in the app's window |
 | `scenario.scene.checkpoint` | before answering | the question, the two button labels (`act_label`, `check_label`) and `rush_outcome`, shown when the player acts without checking; it must not give away the answer |
 | `scenario.hint` | after a wrong first answer | one sentence that narrows the search without naming the line |
-| `scenario.learned` | after answering | the technique in plain words, for the ending card ("prompt injection in agent instruction files") |
+| `scenario.attack` | after answering | the attack type, one of a fixed list in `lib/attacks.mjs` (prompt injection, poisoned skills and plugins, malicious packages, piped install scripts, secret exfiltration, MCP tool poisoning); the ending card names it and gives its one-sentence definition, and the mastery map groups drills by it |
 
 Play: the desktop shows the setup and an app with a notification → the player opens it and chooses act or check → acting plays `rush_outcome` and offers a rewind → checking opens the files and the final step (find the line, or approve or block) → the verdict appears in the centre; a wrong first answer gets the hint and one more try → the debrief steps through the replay, the lesson and the ending card. The server records every answer with its try number and whether the player checked first; the study counts each player's earliest answer per drill. Drills written before scenes play with a default scene built from their context.
 

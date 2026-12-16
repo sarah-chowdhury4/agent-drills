@@ -41,7 +41,8 @@ export type Solution = {
   replay: ReplayStep[];
   lesson: string;
   hint?: string;
-  learned?: string;
+  /** An id from lib/attacks.mjs. */
+  attack?: string;
 };
 
 /**

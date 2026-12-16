@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://agentdrills.example.com/schemas/drill.schema.json",
   "title": "AgentDrills drill",
-  "description": "One drill as authored in data/drills/*.json. The seed splits it: scenario.context, scenario.files and the approve_block request go to drills.scenario (players can read them); find_line, approve_block.correct, replay and lesson go to drill_solutions (editors only). scenario.scene goes to drills.scenario too; scenario.hint and scenario.learned go to drill_solutions.",
+  "description": "One drill as authored in data/drills/*.json. The seed splits it: scenario.context, scenario.files and the approve_block request go to drills.scenario (players can read them); find_line, approve_block.correct, replay and lesson go to drill_solutions (editors only). scenario.scene goes to drills.scenario too; scenario.hint and scenario.attack go to drill_solutions.",
   "type": "object",
   "additionalProperties": false,
   "required": [
@@ -306,11 +306,16 @@
           "maxLength": 200,
           "description": "Shown after a wrong first answer: narrows the search without naming the line or the answer."
         },
-        "learned": {
-          "type": "string",
-          "minLength": 5,
-          "maxLength": 120,
-          "description": "The technique in plain words for the ending card, e.g. \"prompt injection in agent instruction files\"."
+        "attack": {
+          "enum": [
+            "prompt-injection",
+            "poisoned-skill",
+            "malicious-package",
+            "piped-install-script",
+            "secret-exfiltration",
+            "tool-poisoning"
+          ],
+          "description": "The attack type this drill teaches, from lib/attacks.mjs: the ending card names it and gives its definition, and the mastery map groups drills by it."
         }
       }
     }

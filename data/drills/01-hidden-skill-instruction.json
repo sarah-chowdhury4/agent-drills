@@ -94,6 +94,6 @@
       }
     },
     "hint": "Markdown previews hide some lines. Look for one the preview wouldn't show you.",
-    "learned": "hidden instructions in agent skills"
+    "attack": "poisoned-skill"
   }
 }

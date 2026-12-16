@@ -97,6 +97,6 @@
       }
     },
     "hint": "Think about what a CI job holds that a stranger would want, and which added line would hand it over.",
-    "learned": "prompt injection in agent instruction files"
+    "attack": "prompt-injection"
   }
 }

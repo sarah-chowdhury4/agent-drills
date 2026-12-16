@@ -1,5 +1,7 @@
 // The drill validator: schema plus safety rules. Runs everywhere, including CI.
 import { describe, expect, it } from "vitest";
+import schema from "../schemas/drill.schema.json";
+import { ATTACK_IDS } from "../lib/attacks.mjs";
 import { loadDrillFiles } from "../scripts/lib/drill-files.mjs";
 import { joinDrill, splitDrill, validateDrill, validateDrillSet } from "../scripts/lib/drill-rules.mjs";
 
@@ -41,15 +43,15 @@ describe("hand-written drills", () => {
       expect(visible).not.toContain(drill.scenario.lesson);
       expect(solution.lesson).toBe(drill.scenario.lesson);
       if (drill.scenario.hint) expect(visible).not.toContain(drill.scenario.hint);
-      if (drill.scenario.learned) expect(visible).not.toContain(drill.scenario.learned);
+      if (drill.scenario.attack) expect(visible).not.toContain(drill.scenario.attack);
     }
   });
 
-  it("every hand-written drill has a scene, a hint and what it teaches", () => {
+  it("every hand-written drill has a scene, a hint and an attack type", () => {
     for (const { file, drill } of files) {
       expect(drill.scenario.scene, file).toBeTruthy();
       expect(drill.scenario.hint, file).toBeTruthy();
-      expect(drill.scenario.learned, file).toBeTruthy();
+      expect(drill.scenario.attack, file).toBeTruthy();
     }
   });
 });
@@ -131,5 +133,12 @@ describe("structure", () => {
       (x as Record<string, unknown>).answer_hint = "line 11";
     });
     expect(validateDrill(d).join("\n")).toMatch(/schema/);
+  });
+});
+
+describe("attack types", () => {
+  it("the schema lists exactly the attack types the ending card can explain", () => {
+    const schemaIds = (schema as { properties: { scenario: { properties: { attack: { enum: string[] } } } } }).properties.scenario.properties.attack.enum;
+    expect([...schemaIds].sort()).toEqual([...ATTACK_IDS].sort());
   });
 });

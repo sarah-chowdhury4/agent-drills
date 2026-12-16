@@ -12,6 +12,7 @@ import {
   type SceneTemplate,
   type Solution,
 } from "@/lib/drills";
+import { ATTACKS } from "@/lib/attacks.mjs";
 import { FileViewer } from "./file-viewer";
 
 // One play of one drill, staged on a simulated desktop (docs/GAME_DESIGN.md, Scene format):
@@ -356,10 +357,8 @@ export function SceneRound({ drill, auth }: { drill: Drill; auth: string }) {
       {phase.at === "debrief" && (
         <Debrief
           card={phase.card}
-          drillId={drill.id}
           solution={phase.solution}
           recorded={phase.recorded}
-          checkedFirst={!actedFirst}
           signedIn={signedIn}
           onCard={(card) => setPhase({ ...phase, card })}
           onClose={() => setPhase({ at: "done", solution: phase.solution })}
@@ -416,35 +415,16 @@ function ModalButton({ onClick, children }: { onClick: () => void; children: Rea
 }
 
 /** Click-through cards: one per replay step, then the lesson, then what was learned. */
-// The ending card's second line. The heading names the attack learned; this line varies so the
-// same advice doesn't repeat drill after drill. Picked by drill, so a drill always shows the same one.
-const CHECKED_FIRST = [
-  "You looked before your agent leapt.",
-  "You read it before your agent ran it. That's the whole trick.",
-  "Your agent waited for you, and you caught it.",
-  "Thirty seconds of reading beat a week of cleanup.",
-];
-const ACTED_FIRST = [
-  "This time you rewound. Next time, open the file before you say yes.",
-  "A quick look first would have caught it before anything ran.",
-  "Real agents don't come with a rewind button. Peek first next time.",
-];
-
-function pick(lines: string[], id: number): string {
-  return lines[Math.abs(id) % lines.length];
-}
-
 function Debrief(props: {
   card: number;
-  drillId: number;
   solution: Solution;
   recorded: boolean;
-  checkedFirst: boolean;
   signedIn: boolean;
   onCard: (card: number) => void;
   onClose: () => void;
 }) {
-  const { card, drillId, solution, recorded, checkedFirst, signedIn, onCard, onClose } = props;
+  const { card, solution, recorded, signedIn, onCard, onClose } = props;
+  const attack = solution.attack ? ATTACKS[solution.attack as keyof typeof ATTACKS] : undefined;
   const replay = solution.replay;
   const total = replay.length + 2;
   const isReplay = card < replay.length;
@@ -488,11 +468,9 @@ function Debrief(props: {
         <>
           <p className="text-5xl" aria-hidden="true">🎓</p>
           <h2 className="text-xl font-semibold">
-            {solution.learned ? <>You just learned to spot {solution.learned}.</> : <>Drill complete.</>}
+            {attack ? <>You just learned about {attack.name}</> : <>Drill complete</>}
           </h2>
-          <p className="leading-7 text-zinc-700 dark:text-zinc-300">
-            {pick(checkedFirst ? CHECKED_FIRST : ACTED_FIRST, drillId)}
-          </p>
+          {attack && <p className="text-left leading-7 text-zinc-700 dark:text-zinc-300">{attack.definition}</p>}
           <p className="text-sm text-zinc-500">{recorded ? "Your answer was saved." : "Guest answers aren't saved."}</p>
           <div className="flex flex-col gap-2">
             <Link href="/drills" className="rounded-md bg-zinc-900 px-4 py-2.5 font-medium text-white dark:bg-zinc-100 dark:text-zinc-900">

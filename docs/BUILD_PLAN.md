@@ -233,7 +233,7 @@ assessment_responses(id PK, user_id, item_id, phase text check (phase in ('pre',
   - Store facts only.
 - [x] Load ATLAS techniques from the official data file; AI-suggested ATLAS IDs are stored as suggestions for the editor to confirm.
 - [x] Runnable by hand: `npm run ingest`. Logs counts: fetched, relevant, new, skipped.
-- [ ] **Acceptance:** a run over the last 60 days produces a believable list; a second run adds nothing duplicate.
+- [x] **Acceptance:** a run over the last 60 days produces a believable list; a second run adds nothing duplicate. (Dec 16, local: GitHub fetched 5,523, kept 145, 129 new and 16 already stored from OSV; 74 malicious packages, mostly fake MCP servers and agent skills, and 71 vulnerabilities. The second run added 0.)
   - Sources: GitHub Advisory Database (finds agent-related packages by name and text) and OSV (the exact packages in `data/agent-packages.json`); see the Q5 answer.
   - Stored: `source_items` with `kind`, `ecosystem`, `severity`, `cwe_ids`, `facts` and a generated summary; `atlas_suggested` holds rule-based ATLAS suggestions (malicious MCP or skill package: AML.T0010.005 + AML.T0011.002; other malware: AML.T0010.001 + AML.T0011.001; prompt injection: AML.T0051; command or code injection in an MCP package: AML.T0053) for the editor to confirm into `atlas_ids`. M4 adds Bedrock's suggestions to the same column.
   - Each run writes one `ingest_runs` row per source; a run cut short (rate limit) leaves the next run's start date unchanged.

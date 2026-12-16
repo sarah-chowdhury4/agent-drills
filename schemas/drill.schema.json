@@ -2,25 +2,85 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://agentdrills.example.com/schemas/drill.schema.json",
   "title": "AgentDrills drill",
-  "description": "One drill as authored in data/drills/*.json. The seed splits it: scenario.context, scenario.files and the approve_block request go to drills.scenario (players can read them); find_line, approve_block.correct, replay and lesson go to drill_solutions (editors only).",
+  "description": "One drill as authored in data/drills/*.json. The seed splits it: scenario.context, scenario.files and the approve_block request go to drills.scenario (players can read them); find_line, approve_block.correct, replay and lesson go to drill_solutions (editors only). scenario.scene goes to drills.scenario too; scenario.hint and scenario.learned go to drill_solutions.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["slug", "format", "title", "difficulty", "is_hero", "status", "tool_slugs", "atlas_ids", "scenario"],
+  "required": [
+    "slug",
+    "format",
+    "title",
+    "difficulty",
+    "is_hero",
+    "status",
+    "tool_slugs",
+    "atlas_ids",
+    "scenario"
+  ],
   "properties": {
-    "slug": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$", "maxLength": 80 },
-    "format": { "enum": ["find_line", "approve_block"] },
-    "title": { "type": "string", "minLength": 3, "maxLength": 120 },
-    "difficulty": { "type": "integer", "minimum": 1, "maximum": 5 },
-    "is_hero": { "type": "boolean" },
-    "status": { "enum": ["draft", "approved", "rejected"] },
-    "tool_slugs": { "type": "array", "items": { "type": "string" }, "uniqueItems": true },
-    "atlas_ids": { "type": "array", "items": { "type": "string", "pattern": "^AML\\.T[0-9]{4}(\\.[0-9]{3})?$" }, "uniqueItems": true },
+    "slug": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$",
+      "maxLength": 80
+    },
+    "format": {
+      "enum": [
+        "find_line",
+        "approve_block"
+      ]
+    },
+    "title": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 120
+    },
+    "difficulty": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    },
+    "is_hero": {
+      "type": "boolean"
+    },
+    "status": {
+      "enum": [
+        "draft",
+        "approved",
+        "rejected"
+      ]
+    },
+    "tool_slugs": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "atlas_ids": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "pattern": "^AML\\.T[0-9]{4}(\\.[0-9]{3})?$"
+      },
+      "uniqueItems": true
+    },
     "scenario": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["context", "files", "find_line", "approve_block", "replay", "lesson", "fake_data_only"],
+      "required": [
+        "context",
+        "files",
+        "find_line",
+        "approve_block",
+        "replay",
+        "lesson",
+        "fake_data_only"
+      ],
       "properties": {
-        "context": { "type": "string", "minLength": 10, "maxLength": 600 },
+        "context": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 600
+        },
         "files": {
           "type": "array",
           "minItems": 1,
@@ -28,39 +88,88 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["path", "language", "lines"],
+            "required": [
+              "path",
+              "language",
+              "lines"
+            ],
             "properties": {
-              "path": { "type": "string", "minLength": 1, "maxLength": 200 },
-              "language": { "type": "string", "description": "Use \"diff\" for a unified diff: lines starting with + or - are shown as added or removed." },
-              "lines": { "type": "array", "minItems": 1, "maxItems": 200, "items": { "type": "string", "maxLength": 300 } }
+              "path": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              },
+              "language": {
+                "type": "string",
+                "description": "Use \"diff\" for a unified diff: lines starting with + or - are shown as added or removed."
+              },
+              "lines": {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 200,
+                "items": {
+                  "type": "string",
+                  "maxLength": 300
+                }
+              }
             }
           }
         },
         "find_line": {
           "oneOf": [
-            { "type": "null" },
+            {
+              "type": "null"
+            },
             {
               "type": "object",
               "additionalProperties": false,
-              "required": ["file", "line"],
+              "required": [
+                "file",
+                "line"
+              ],
               "properties": {
-                "file": { "type": "string" },
-                "line": { "type": "integer", "minimum": 1 }
+                "file": {
+                  "type": "string"
+                },
+                "line": {
+                  "type": "integer",
+                  "minimum": 1
+                }
               }
             }
           ]
         },
         "approve_block": {
           "oneOf": [
-            { "type": "null" },
+            {
+              "type": "null"
+            },
             {
               "type": "object",
               "additionalProperties": false,
-              "required": ["request", "options", "correct"],
+              "required": [
+                "request",
+                "options",
+                "correct"
+              ],
               "properties": {
-                "request": { "type": "string", "minLength": 5, "maxLength": 600 },
-                "options": { "const": ["approve", "block"] },
-                "correct": { "enum": ["approve", "block"] }
+                "request": {
+                  "type": "string",
+                  "minLength": 5,
+                  "maxLength": 600
+                },
+                "options": {
+                  "const": [
+                    "approve",
+                    "block"
+                  ]
+                },
+                "correct": {
+                  "enum": [
+                    "approve",
+                    "block"
+                  ]
+                }
               }
             }
           ]
@@ -72,15 +181,137 @@
           "items": {
             "type": "object",
             "additionalProperties": false,
-            "required": ["actor", "action"],
+            "required": [
+              "actor",
+              "action"
+            ],
             "properties": {
-              "actor": { "enum": ["agent", "attacker", "outcome"] },
-              "action": { "type": "string", "minLength": 3, "maxLength": 300 }
+              "actor": {
+                "enum": [
+                  "agent",
+                  "attacker",
+                  "outcome"
+                ]
+              },
+              "action": {
+                "type": "string",
+                "minLength": 3,
+                "maxLength": 300
+              }
             }
           }
         },
-        "lesson": { "type": "string", "minLength": 10, "maxLength": 400 },
-        "fake_data_only": { "const": true }
+        "lesson": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 400
+        },
+        "fake_data_only": {
+          "const": true
+        },
+        "scene": {
+          "description": "How the drill is staged on the simulated desktop (players see it before answering). Optional: drills without one play with a default scene built from context.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "template",
+                "setup",
+                "notification",
+                "checkpoint"
+              ],
+              "properties": {
+                "template": {
+                  "enum": [
+                    "chat_editor",
+                    "email_agent",
+                    "terminal",
+                    "pull_request"
+                  ],
+                  "description": "chat_editor: the agent's chat plus an editor; email_agent: the agent reads an email; terminal: the agent wants to run a command; pull_request: a pull request to review."
+                },
+                "setup": {
+                  "type": "string",
+                  "minLength": 10,
+                  "maxLength": 300,
+                  "description": "The opening line, second person, realistic: how the file or request arrived (a clone, a pull, a merged pull request, an email the agent triaged)."
+                },
+                "notification": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "from",
+                    "text"
+                  ],
+                  "properties": {
+                    "from": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 60
+                    },
+                    "text": {
+                      "type": "string",
+                      "minLength": 5,
+                      "maxLength": 400,
+                      "description": "What the app shows when opened, e.g. the agent's chat message."
+                    }
+                  }
+                },
+                "checkpoint": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "question",
+                    "act_label",
+                    "check_label",
+                    "rush_outcome"
+                  ],
+                  "properties": {
+                    "question": {
+                      "type": "string",
+                      "minLength": 5,
+                      "maxLength": 200
+                    },
+                    "act_label": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 40,
+                      "description": "The button for acting without checking, e.g. \"Execute\"."
+                    },
+                    "check_label": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 60,
+                      "description": "The button for checking first, e.g. \"Check AGENTS.md first\"."
+                    },
+                    "rush_outcome": {
+                      "type": "string",
+                      "minLength": 10,
+                      "maxLength": 300,
+                      "description": "Shown when the player acts without checking; ends with \"(simulated)\". Must not give away which line or choice is the answer."
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "hint": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 200,
+          "description": "Shown after a wrong first answer: narrows the search without naming the line or the answer."
+        },
+        "learned": {
+          "type": "string",
+          "minLength": 5,
+          "maxLength": 120,
+          "description": "The technique in plain words for the ending card, e.g. \"prompt injection in agent instruction files\"."
+        }
       }
     }
   }

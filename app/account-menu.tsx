@@ -25,6 +25,9 @@ export function AccountMenu() {
             Verify email
           </Link>
         )}
+        <Link href="/account" className="text-zinc-600 hover:underline sm:hidden dark:text-zinc-400">
+          Account
+        </Link>
         <Link href="/account" className="hidden text-zinc-600 hover:underline sm:inline dark:text-zinc-400" title="Your account">
           {session.email}
           {session.role === "editor" ? " (editor)" : ""}

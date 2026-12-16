@@ -33,13 +33,23 @@ describe("hand-written drills", () => {
   it("the player-facing part never contains the answer, replay or lesson", () => {
     for (const { drill } of files) {
       const { row, solution } = splitDrill(drill);
-      expect(Object.keys(row.scenario).sort()).toEqual(["approve_block", "context", "files"]);
+      expect(Object.keys(row.scenario).sort()).toEqual(["approve_block", "context", "files", "scene"]);
       if (row.scenario.approve_block) expect(Object.keys(row.scenario.approve_block).sort()).toEqual(["options", "request"]);
       const visible = JSON.stringify(row);
       expect(visible).not.toContain('"correct"');
       expect(visible).not.toContain('"replay"');
       expect(visible).not.toContain(drill.scenario.lesson);
       expect(solution.lesson).toBe(drill.scenario.lesson);
+      if (drill.scenario.hint) expect(visible).not.toContain(drill.scenario.hint);
+      if (drill.scenario.learned) expect(visible).not.toContain(drill.scenario.learned);
+    }
+  });
+
+  it("every hand-written drill has a scene, a hint and what it teaches", () => {
+    for (const { file, drill } of files) {
+      expect(drill.scenario.scene, file).toBeTruthy();
+      expect(drill.scenario.hint, file).toBeTruthy();
+      expect(drill.scenario.learned, file).toBeTruthy();
     }
   });
 });

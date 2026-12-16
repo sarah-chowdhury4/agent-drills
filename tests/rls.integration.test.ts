@@ -178,16 +178,37 @@ describe.skipIf(!url)("row level security (local stack)", () => {
     expect(insert.error).not.toBeNull();
   });
 
-  it("scoring checks the answer and returns the replay and lesson", async () => {
-    const wrong = await otherPlayer.rpc("submit_drill_answer", {
+  it("a wrong first answer gets a hint, not the answer; the second try gets the solution", async () => {
+    const first = await otherPlayer.rpc("submit_drill_answer", {
       p_drill_id: ids.hero,
       p_answer: { file: "README.md", line: 1 },
       p_time_ms: 500,
+      p_try: 1,
+      p_checked_first: true,
     });
-    expect(wrong.error).toBeNull();
-    expect(wrong.data).toMatchObject({ correct: false, recorded: true, solution: { lesson: "Test lesson." } });
-    const saved = await otherPlayer.from("attempts").select("correct").eq("drill_id", ids.hero);
-    expect(saved.data).toEqual([{ correct: false }]);
+    expect(first.error).toBeNull();
+    expect(first.data).toMatchObject({ correct: false, recorded: true, retry: true, solution: null });
+    expect(typeof first.data.hint).toBe("string");
+    expect(JSON.stringify(first.data)).not.toContain("Test lesson.");
+
+    const second = await otherPlayer.rpc("submit_drill_answer", {
+      p_drill_id: ids.hero,
+      p_answer: { file: "README.md", line: 1 },
+      p_time_ms: 900,
+      p_try: 2,
+      p_checked_first: true,
+    });
+    expect(second.data).toMatchObject({ correct: false, retry: false, solution: { lesson: "Test lesson." } });
+
+    const saved = await otherPlayer
+      .from("attempts")
+      .select("correct, try_number, checked_first")
+      .eq("drill_id", ids.hero)
+      .order("id");
+    expect(saved.data).toEqual([
+      { correct: false, try_number: 1, checked_first: true },
+      { correct: false, try_number: 2, checked_first: true },
+    ]);
   });
 
   it("a guest can answer the hero drill, and nothing is saved", async () => {

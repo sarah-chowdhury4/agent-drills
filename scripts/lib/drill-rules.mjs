@@ -110,8 +110,8 @@ export function validateDrillSet(drills) {
 
 /**
  * Splits an authored drill into the row players may read and the solution only editors may read.
- * The player-facing scenario keeps the context, files and the request to approve or block, never
- * the answer, replay or lesson.
+ * The player-facing scenario keeps the context, files, scene and the request to approve or block,
+ * never the answer, replay, lesson, hint or what the drill teaches.
  */
 export function splitDrill(drill) {
   const s = drill.scenario
@@ -128,6 +128,7 @@ export function splitDrill(drill) {
       context: s.context,
       files: s.files,
       approve_block: s.approve_block ? { request: s.approve_block.request, options: s.approve_block.options } : null,
+      scene: s.scene ?? null,
     },
   }
   const solution = {
@@ -136,6 +137,9 @@ export function splitDrill(drill) {
     replay: s.replay,
     lesson: s.lesson,
   }
+  // Optional fields stay out of the row when absent, so older drills keep their exact shape.
+  if (s.hint !== undefined) solution.hint = s.hint
+  if (s.learned !== undefined) solution.learned = s.learned
   return { row, solution }
 }
 
@@ -159,6 +163,9 @@ export function joinDrill(row, solution) {
       replay: solution.replay,
       lesson: solution.lesson,
       fake_data_only: true,
+      ...(s.scene ? { scene: s.scene } : {}),
+      ...(solution.hint !== undefined ? { hint: solution.hint } : {}),
+      ...(solution.learned !== undefined ? { learned: solution.learned } : {}),
     },
   }
 }

@@ -49,6 +49,8 @@ Not objectives: time on site, daily active users, or anything that rewards playi
 4. **Verdict, front and centre:** a modal over the drill, not text below it. Correct/incorrect, time, points earned.
 5. **Debrief, click-through cards:** what would have happened (replay, one card per step) → why it works (the technique, in plain words) → your rule to copy → read more (optional) → next drill.
 
+**Scenes:** each drill is played on a simulated desktop. The player opens the app with a notification (the AI chat, an email the agent is reading, a terminal, a pull request), and the scene asks for a decision, such as "Execute as AGENTS.md says, or check AGENTS.md first?" Checking first opens the file in the editor, where the player finds the line; acting first plays the consequence, then offers a rewind. Example, instruction-file injection: "You pulled the latest main after a teammate's merge. Your agent says: Ready to continue following AGENTS.md. Execute?" Setups stay realistic: files arrive by clone, pull or merged pull request, not by someone at your desk. Email scenes are about the agent reading email (email-borne prompt injection), not phishing aimed at the person. The drill ends with a card naming the technique learned, from its ATLAS tag.
+
 **Progression loop (weeks):**
 
 - **Weekly drop:** "This week's biggest threats", fresh drills every Monday from the weekly job.
@@ -76,7 +78,6 @@ Points and badges aren't the game; the drill is. What makes it fun:
 | Solved counts | "12 solved: 5 easy · 5 medium · 2 hard" (LeetCode style) | Profile page |
 | Activity grid | One square per day played, coloured by drills solved | Profile page |
 | Mastery map | Score per attack type, weakest area highlighted | Doubles as the M5 results page |
-| Badges | A few meaningful ones: first drill, each attack type mastered, a 4-week streak, under 10 seconds | Not dozens |
 | Streak | Weekly, matching the weekly drops | Daily streaks would nag with nothing new to play |
 | Share card | "I spotted it in 7s. Can you?" linking to the guest drill | How it spreads |
 | Leaderboard | None (decided) | Players compete with themselves: personal bests, streaks, mastery |
@@ -113,3 +114,5 @@ Open problems found by checking D1–D5 against the app and data as they stand. 
 | Dec 16 | **Named ranks dropped** (replaces the decision above): with 10–15 drills in total by Jan 8, a 4-week window holds too few drills for tiers to be stable; any label can read as a demotion after time away; and solved counts, the activity grid, mastery and the weekly streak already show progress. Kept: the unlabelled monthly line, "This month: X of Y threats solved". Named ranks can be reconsidered after judging, once a month reliably holds about a dozen drills. |
 | Dec 16 | **Debrief depth:** the same short debrief for everyone; "Read more" has an optional "Technical details" part (CWE, ATLAS technique, the advisory). |
 | Dec 16 | **Leaderboard:** none. |
+| Dec 16 | **Scene engine** added to M5: drills play on a simulated desktop with step-by-step choices ("execute, or check AGENTS.md first?"), four fixed templates, a rewind after a wrong choice, and an ending card naming the technique learned. Defaults proposed with it, open to change: realistic setups (clone, pull, merged PR rather than an unattended desk), email scenes about the agent reading email rather than phishing the person, ending cards that name the real technique. |
+| Dec 16 | **Badges dropped** to make room for the scene engine. Share card kept. |

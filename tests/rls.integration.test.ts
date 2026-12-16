@@ -214,4 +214,45 @@ describe.skipIf(!url)("row level security (local stack)", () => {
     expect((await anon.from("drills").select("editor_notes").eq("id", ids.hero)).error).not.toBeNull();
     expect((await anon.from("drills").select("id, title, scenario").eq("id", ids.hero)).data).toHaveLength(1);
   });
+
+  it("only editors read ATLAS techniques and ingest runs", async () => {
+    const id = "AML.T9999";
+    const t = await service.from("atlas_techniques").upsert({ id, name: "Test", url: "https://atlas.example.com", version: "test" });
+    expect(t.error).toBeNull();
+    const run = await service.from("ingest_runs").insert({ source: `test-${tag}`, since: new Date().toISOString() }).select("id").single();
+    expect(run.error).toBeNull();
+    try {
+      expect((await player.from("atlas_techniques").select("id").eq("id", id)).data).toEqual([]);
+      expect((await player.from("ingest_runs").select("id").eq("id", run.data!.id)).data).toEqual([]);
+      expect((await anon.from("atlas_techniques").select("id")).error).not.toBeNull();
+      expect((await editor.from("atlas_techniques").select("id").eq("id", id)).data).toHaveLength(1);
+      expect((await editor.from("ingest_runs").select("id").eq("id", run.data!.id)).data).toHaveLength(1);
+      expect((await editor.from("ingest_runs").insert({ source: "x", since: new Date().toISOString() })).error).not.toBeNull();
+    } finally {
+      await service.from("atlas_techniques").delete().eq("id", id);
+      await service.from("ingest_runs").delete().eq("id", run.data!.id);
+    }
+  });
+  it("players can't read editor notes, reviews or drafting runs; editors can", async () => {
+    // editor_notes: no authenticated user reads it any more (review notes moved to drill_reviews).
+    expect((await player.from("drills").select("editor_notes").eq("id", ids.approved)).error).not.toBeNull();
+    expect((await player.from("drills").select("id, title, status").eq("id", ids.approved)).data).toHaveLength(1);
+
+    const review = await editor.from("drill_reviews").upsert({ drill_id: ids.draft, note: "test note" }, { onConflict: "drill_id" }).select("reviewed_by").single();
+    expect(review.error).toBeNull();
+    expect(review.data!.reviewed_by).toBeTruthy();
+    expect((await player.from("drill_reviews").select("note").eq("drill_id", ids.draft)).data).toEqual([]);
+    expect((await player.from("drill_reviews").insert({ drill_id: ids.approved, note: "x" })).error).not.toBeNull();
+    expect((await anon.from("drill_reviews").select("note")).error).not.toBeNull();
+
+    const run = await service.from("generate_runs").insert({ model_id: `test-${tag}` }).select("id").single();
+    expect(run.error).toBeNull();
+    try {
+      expect((await player.from("generate_runs").select("id").eq("id", run.data!.id)).data).toEqual([]);
+      expect((await editor.from("generate_runs").select("id").eq("id", run.data!.id)).data).toHaveLength(1);
+      expect((await editor.from("generate_runs").insert({ model_id: "x" })).error).not.toBeNull();
+    } finally {
+      await service.from("generate_runs").delete().eq("id", run.data!.id);
+    }
+  });
 });

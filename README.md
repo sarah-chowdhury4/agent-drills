@@ -55,11 +55,53 @@ npm run validate-drills   # checks every drill against the schema and the safety
 
 Then open http://localhost:3000/try to play the sample drill without an account.
 
+### Collect advisories (optional)
+
+```
+npm run ingest              # new advisories since the last run (60 days on the first run)
+npm run ingest -- --dry-run # show what would be stored, write nothing
+```
+
+The job reads the GitHub Advisory Database and OSV, keeps advisories about agent-related packages (the list in `data/agent-packages.json`), and loads the MITRE ATLAS techniques. It stores facts and a summary it writes itself, never the advisory's text, plus a link to the source. GitHub allows 60 requests an hour without a token, which cuts a 60-day run short. For a full run, put a GitHub token in a git-ignored `.env` file in the repo folder:
+
+```
+GITHUB_TOKEN=<your token>
+```
+
+Any token works; it needs no scopes. If you use the GitHub CLI, `gh auth token` prints one.
+
 To make an account an editor (after it has signed up): `npm run set-editor -- <email>`.
+
+### Draft drills with Claude on Amazon Bedrock (optional)
+
+```
+npm run generate -- --fake-model   # try the pipeline with a canned reply: no AWS, no cost
+npm run generate                   # draft from up to 3 new advisories with Bedrock
+npm run generate -- --dry-run      # call Bedrock and print the drafts, save nothing
+```
+
+The job sends Claude our one-line summary of an advisory (never the advisory's own text), asks for a drill in the format of `schemas/drill.schema.json`, and checks the reply: example.com addresses only, nothing that looks like a real key, no real package names, no working attack commands, a valid answer. A draft that fails gets one retry; a second failure is logged and never saved. Drafts wait at `/editor`, where an editor previews, edits, approves or rejects them. Each run logs its token counts and an estimated cost, and stops starting new drafts once it passes `GENERATE_MAX_COST_USD` (default $1).
+
+It needs AWS credentials that may call Bedrock (`bedrock:InvokeModel`), access to the model in your AWS account, and the model's inference profile ID in `.env`:
+
+```
+BEDROCK_MODEL_ID=us.anthropic.claude-opus-4-6-v1
+AWS_REGION=us-east-1
+```
+
+Bedrock grants access per model and per account, so check which Claude models yours can call (Bedrock console, Model catalog). The job calls Bedrock's `bedrock-runtime` endpoint, which serves Claude 4.5 and later.
+
+The workflow in `.github/workflows/weekly-drafts.yml` runs ingest and generate every Monday. It stays off until the repository has the variables it lists, including an IAM role it can assume through GitHub's OIDC token.
 
 ## How the Amplify skill was used
 
 See [docs/proof/](docs/proof/build-log.md).
+
+## Data sources
+
+- [GitHub Advisory Database](https://github.com/github/advisory-database), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). AgentDrills stores facts from it (IDs, package names, versions, severity, CWE IDs, dates) and links to each advisory.
+- [OSV](https://osv.dev), which aggregates advisories from many sources, each under its own licence.
+- [MITRE ATLAS](https://atlas.mitre.org) technique IDs, names and links, from [atlas-data](https://github.com/mitre-atlas/atlas-data) (Apache-2.0, (c) The MITRE Corporation). MITRE ATLAS is a trademark of The MITRE Corporation.
 
 ## License
 

@@ -89,6 +89,15 @@ Report findings with links before relying on them.
 5. **Q5 (needed for M3):** OSV and GitHub Advisory Database: the API endpoints, how to find agent-related packages (MCP servers, agent plugins, skills) by keyword or package list, rate limits, and data licences.
 6. **Q6 (needed for M3):** MITRE ATLAS data in `github.com/mitre-atlas/atlas-data`: file format (`dist/ATLAS-latest.yaml`), licence and attribution requirements.
 
+**Answers so far (checked Dec 16, 2026):**
+- **Q3:** roles live in `profiles.role`; RLS policies call `private.is_editor()`, a `SECURITY DEFINER` function in a schema the Data API doesn't serve (see the M1 migration).
+- **Q5, GitHub:** `GET https://api.github.com/advisories` with `ecosystem`, `type` (`reviewed` by default, `malware` must be asked for), `published=>=YYYY-MM-DD`, `per_page` (max 100), and cursor paging in the `Link` header. There is no keyword search, so relevance is decided by package name and advisory text. Rate limit: 60 requests an hour unauthenticated, 5,000 with a token. Licence: CC BY 4.0. Sources: [API](https://docs.github.com/en/rest/security-advisories/global-advisories), [rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api), [advisory-database README](https://github.com/github/advisory-database).
+- **Q5, OSV:** `POST https://api.osv.dev/v1/querybatch` (by exact package) and `GET /v1/vulns/{id}`; no endpoint lists recent records (the GCS dumps and `modified_id.csv` do, but they're large). No documented API rate limit. Licence varies by upstream source (GitHub advisories CC BY 4.0, PyPI advisories, OpenSSF malicious-packages, and others). Sources: [API](https://google.github.io/osv.dev/api/), [data](https://google.github.io/osv.dev/data/).
+- **Q5, decision:** GitHub finds new agent-related advisories by name and text; OSV checks the exact packages in `data/agent-packages.json`. OSV records that are GitHub advisories are stored under the GHSA ID, so they dedupe. We store structured facts and a summary we generate, never the advisory's own text, plus a link to the source.
+- **Q1:** Gen 3 has no scheduler; its docs say to run scheduled work from outside the app. Deployed server functions time out at 60 s, too short for several Bedrock calls in one request. Decision: a GitHub Actions scheduled workflow (`.github/workflows/weekly-drafts.yml`) runs `npm run ingest` and `npm run generate` with an IAM role assumed through GitHub's OIDC token. It is free for a public repo and adds no AWS service; EventBridge + Lambda would add infrastructure and still need IAM. Creating the OIDC provider and role needs the developer's yes. Source: the Amplify Gen 3 skill references (`deployment-ci-cd.md`, `integration-aws.md`).
+- **Q2:** The job calls Claude with Anthropic's Bedrock SDK, signed by the AWS credential chain (IAM action `bedrock:InvokeModel`). Bedrock grants access per model and per account, and the console's "authorized" status was not enough: test calls showed this account can use Claude Opus 4.6, Sonnet 4.6, Haiku 4.5 and Opus 4.5, and is refused Opus 5.5, Opus 4.8, Opus 4.7, Sonnet 5.5, Sonnet 5 and Haiku 5.5 ("not available for this account"). Those older models are served on the `bedrock-runtime` endpoint, not the newer `bedrock-mantle` one, and the 1.x SDKs send an API version Bedrock accepts only for Claude 4.7 and later, so `@anthropic-ai/sdk` and `@anthropic-ai/bedrock-sdk` are pinned to 0.x. Decision: `BEDROCK_MODEL_ID=us.anthropic.claude-opus-4-6-v1`. Opus 4.6 accepts structured outputs, but not a `const` holding an array, so the derived schema replaces it. List price $5 in / $25 out per million tokens; the first real draft used 2,705 input and 678 output tokens, about $0.03, so 3 drafts a week cost well under $1 a month. Sources: [Claude on Amazon Bedrock (bedrock-runtime)](https://platform.claude.com/docs/en/build-with-claude/claude-on-amazon-bedrock-legacy), [Bedrock pricing](https://aws.amazon.com/bedrock/pricing/).
+- **Q6:** `dist/v6/ATLAS-latest.yaml` holds the name of the current file (`ATLAS-2026.11.yaml`, format 6.2.0). `techniques` is a map keyed by ID with `name`; parents come from `specializes` and tactics from `achieves` in the top-level `relationships`. Licence: Apache-2.0, (c) The MITRE Corporation; no separate attribution rule is stated, but we credit MITRE ATLAS and link each technique to atlas.mitre.org. Source: [atlas-data](https://github.com/mitre-atlas/atlas-data).
+
 ---
 
 ## Tech stack
@@ -220,29 +229,34 @@ assessment_responses(id PK, user_id, item_id, phase text check (phase in ('pre',
 
 ### M3: Ingest and tagging (target Dec 19; needs Q5, Q6)
 
-- [ ] `jobs/ingest`: fetch new advisories from the chosen sources since the last run.
+- [x] `jobs/ingest`: fetch new advisories from the chosen sources since the last run.
   - Filter to agent-related packages using a keyword and package list in `data/agent-packages.json`.
   - Dedupe on `(source, source_id)`.
   - Store facts only.
-- [ ] Load ATLAS techniques from the official data file; AI-suggested ATLAS IDs are stored as suggestions for the editor to confirm.
-- [ ] Runnable by hand: `npm run ingest`. Logs counts: fetched, relevant, new, skipped.
-- [ ] **Acceptance:** a run over the last 60 days produces a believable list; a second run adds nothing duplicate.
+- [x] Load ATLAS techniques from the official data file; AI-suggested ATLAS IDs are stored as suggestions for the editor to confirm.
+- [x] Runnable by hand: `npm run ingest`. Logs counts: fetched, relevant, new, skipped.
+- [x] **Acceptance:** a run over the last 60 days produces a believable list; a second run adds nothing duplicate. (Dec 16, local: GitHub fetched 5,523, kept 145, 129 new and 16 already stored from OSV; 74 malicious packages, mostly fake MCP servers and agent skills, and 71 vulnerabilities. The second run added 0.)
+  - Sources: GitHub Advisory Database (finds agent-related packages by name and text) and OSV (the exact packages in `data/agent-packages.json`); see the Q5 answer.
+  - Stored: `source_items` with `kind`, `ecosystem`, `severity`, `cwe_ids`, `facts` and a generated summary; `atlas_suggested` holds rule-based ATLAS suggestions (malicious MCP or skill package: AML.T0010.005 + AML.T0011.002; other malware: AML.T0010.001 + AML.T0011.001; prompt injection: AML.T0051; command or code injection in an MCP package: AML.T0053) for the editor to confirm into `atlas_ids`. M4 adds Bedrock's suggestions to the same column.
+  - Each run writes one `ingest_runs` row per source; a run cut short (rate limit) leaves the next run's start date unchanged.
+  - M4 note: drafting needs more than our one-line summary. Fetch the advisory text at drafting time from its link, pass it to Bedrock, and don't store it.
 
 ### M4: Generation and editor queue (target Dec 23; needs Q1, Q2)
 
-- [ ] `jobs/generate`: for each `new` source item worth a drill, Bedrock drafts a scenario matching the JSON Schema.
+- [x] `jobs/generate`: for each `new` source item worth a drill, Bedrock drafts a scenario matching the JSON Schema.
   - Validate and auto-reject unsafe output.
   - Save as `draft`.
   - Limit drafts per run.
   - Retry once on failure; log and continue.
   - Record token usage per run for the cost report.
   - Read the model from `BEDROCK_MODEL_ID` (see Tech stack); a missing model or denied access is a clear log line, not a crash.
-- [ ] The generation prompt lives in `prompts/generate-drill.md`. It requires our own words, fake data only, a realistic developer context, a clear single answer, one lesson, and a neutral, factual tone about any real vendor (no blame or mockery).
-- [ ] Editor queue page: list drafts, preview as a player would see it, edit JSON fields, approve, reject with a note.
-- [ ] Schedule the weekly run using the answer to Q1.
-- [ ] Safety tests, with Bedrock mocked: an unsafe draft (a real-looking key, a non-`example.com` URL) is auto-rejected and never saved as `draft`; a failed Bedrock call is logged and the run continues; a `draft` drill never appears to a player or guest until an editor approves it.
+  - Note: the model gets our one-line summary, CWE IDs and the suggested ATLAS techniques, not the advisory's text (this replaces the M3 note above). Advisory text is third-party writing and could itself carry instructions aimed at a model; the drill only needs the kind of risk. The editor reads the advisory through its link while reviewing. Items that fail twice are skipped (`source_items.draft_attempts`). Malware becomes an approve/block drill, a vulnerability a find-the-line drill.
+- [x] The generation prompt lives in `prompts/generate-drill.md`. It requires our own words, fake data only, a realistic developer context, a clear single answer, one lesson, and a neutral, factual tone about any real vendor (no blame or mockery).
+- [x] Editor queue page: list drafts, preview as a player would see it, edit JSON fields, approve, reject with a note. (`/editor`; review notes go to the editor-only `drill_reviews` table, and `drills.editor_notes` is no longer readable by players.)
+- [x] Schedule the weekly run using the answer to Q1. (Workflow written; it stays off until the AWS role and repository variables exist.)
+- [x] Safety tests, with Bedrock mocked: an unsafe draft (a real-looking key, a non-`example.com` URL) is auto-rejected and never saved as `draft`; a failed Bedrock call is logged and the run continues; a `draft` drill never appears to a player or guest until an editor approves it.
 - [ ] All of M3 and M4 happens on `feature/pipeline`; merge into `main` only after these tests pass.
-- [ ] **Acceptance:** a full run from source item to approved drill shows in the player app; a failed Bedrock call doesn't crash the job; a cost-per-run figure appears in the logs.
+- [x] **Acceptance:** a full run from source item to approved drill shows in the player app; a failed Bedrock call doesn't crash the job; a cost-per-run figure appears in the logs. (Dec 16, local stack: Opus 4.6 drafted from a malicious-npm-package advisory, the draft passed every check first time, the editor approved it at `/editor` and it was played in Drills; the run logged `tokens in 2705, out 678; cost $0.0335`. Earlier runs refused by Bedrock (403) and one rejected schema (400) each logged one line and finished normally.)
 
 ### M5: Personalisation and measurement (target Dec 28)
 
@@ -251,7 +265,11 @@ assessment_responses(id PK, user_id, item_id, phase text check (phase in ('pre',
 - [ ] A consent screen for study participants (text supplied by the developer). No study data without consent.
 - [ ] Results page: pre vs post score, median time to spot, drills completed.
 - [ ] `npm run study-report` exports anonymised aggregates as CSV and Markdown: count, mean pre, mean post, median times.
-- [ ] **Acceptance:** with seeded fake users, the report numbers match a hand calculation.
+- [ ] **Study path, separate from public onboarding** ([GAME_DESIGN.md](GAME_DESIGN.md), 6D check 1): a study participant goes consent → role → pre-test → drills → post-test and plays no drill before the pre-test; public visitors keep guest drill first. Record each participant's role.
+- [ ] **Approve-or-block balance and decoys** (6D check 2): the drafting prompt asks for drills where "approve" is right (a safe, well-known package; a harmless command), and for decoy lines from difficulty 3 up; a check warns when fewer than a third of approved approve-or-block drills have "approve" as the answer.
+- [ ] **Content spread** (6D check 3): the editor queue shows approved drills per ATLAS technique and per answer; aim for 10–15 drills over at least 5 attack types before the study (content work, continues into M7).
+- [ ] **Events log** (6D check 4): a small `events` table (briefing viewed, debrief step, read more opened, rule copied, guest drill finished), written only with consent for study users; whatever isn't logged is dropped from GAME_DESIGN.md's target behaviours.
+- [ ] **Acceptance:** with seeded fake users, the report numbers match a hand calculation; a study user cannot open a drill before finishing the pre-test; the events table fills for a test session.
 
 ### M6: Reliability and production (target Dec 31; needs Q4) → tag `mvp`
 

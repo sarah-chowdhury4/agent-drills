@@ -1,0 +1,44 @@
+{
+  "_note": "Editable. Decides which advisories the ingest job (npm run ingest) treats as agent-related. 'packages' are exact names checked against OSV; 'name_tokens' match whole words in a package name (split on - _ / @ .); 'name_phrases' match anywhere in a package name; 'text_phrases' match the advisory's summary or description (read during the run, never stored); 'cwe_ids' are always relevant.",
+  "packages": {
+    "npm": [
+      "@modelcontextprotocol/sdk",
+      "@modelcontextprotocol/inspector",
+      "@modelcontextprotocol/server-filesystem",
+      "@modelcontextprotocol/server-github",
+      "@modelcontextprotocol/server-everything",
+      "@playwright/mcp",
+      "mcp-remote",
+      "@anthropic-ai/sdk",
+      "@anthropic-ai/claude-code",
+      "@openai/codex",
+      "openai",
+      "@google/gemini-cli",
+      "langchain",
+      "@langchain/core",
+      "@langchain/community"
+    ],
+    "PyPI": [
+      "mcp",
+      "fastmcp",
+      "anthropic",
+      "openai",
+      "langchain",
+      "langchain-core",
+      "langchain-community",
+      "langgraph",
+      "llama-index",
+      "llama-index-core",
+      "litellm",
+      "crewai",
+      "autogen-agentchat",
+      "pyautogen",
+      "smolagents",
+      "aider-chat"
+    ]
+  },
+  "name_tokens": ["mcp", "langchain", "langgraph", "llamaindex", "litellm", "crewai", "autogen", "smolagents", "ollama", "openai", "anthropic", "claude", "copilot", "codex", "llm", "agentic"],
+  "name_phrases": ["model-context-protocol", "modelcontextprotocol", "ai-agent", "agent-skill", "llama-index", "llama_index", "gemini-cli"],
+  "text_phrases": ["MCP server", "Model Context Protocol", "prompt injection", "AI agent", "coding agent", "agent skill", "tool poisoning"],
+  "cwe_ids": ["CWE-1427"]
+}

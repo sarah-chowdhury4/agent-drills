@@ -1,16 +1,15 @@
 // Drill validation: the JSON Schema plus the safety rules that keep drill content harmless.
-// Used by `npm run validate-drills`, `npm run seed` and tests/drill-rules.test.ts.
+// Used by `npm run validate-drills`, `npm run seed`, jobs/generate, the editor queue page (in the
+// browser, so no Node-only imports here) and tests/drill-rules.test.ts.
 //
 // Safety rules (docs/BUILD_PLAN.md, ground rule 6):
 //   - every URL and email address uses example.com (or a subdomain of it)
 //   - nothing looks like a real credential (AWS keys, GitHub/Slack/Google/Stripe/LLM tokens,
 //     JWTs, private keys); an obviously fake value containing "FAKE" is allowed, e.g. sk-FAKE-0000
 //   - scenario.fake_data_only is true
-import { readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
 import Ajv from 'ajv'
+import schema from '../../schemas/drill.schema.json' with { type: 'json' }
 
-const schema = JSON.parse(readFileSync(new URL('../../schemas/drill.schema.json', import.meta.url), 'utf8'))
 const validateSchema = new Ajv({ allErrors: true }).compile(schema)
 
 const URL_PATTERN = /\b(?:https?|wss?|ftp):\/\/[^\s"'<>`)\]]+/gi
@@ -109,14 +108,6 @@ export function validateDrillSet(drills) {
   return errors
 }
 
-/** Reads every *.json file in a folder, sorted by name. */
-export function loadDrillFiles(dir = 'data/drills') {
-  return readdirSync(dir)
-    .filter((f) => f.endsWith('.json'))
-    .sort()
-    .map((f) => ({ file: join(dir, f), drill: JSON.parse(readFileSync(join(dir, f), 'utf8')) }))
-}
-
 /**
  * Splits an authored drill into the row players may read and the solution only editors may read.
  * The player-facing scenario keeps the context, files and the request to approve or block, never
@@ -146,4 +137,28 @@ export function splitDrill(drill) {
     lesson: s.lesson,
   }
   return { row, solution }
+}
+
+/** The inverse of splitDrill: one authored drill from a drills row and its drill_solutions row. */
+export function joinDrill(row, solution) {
+  const s = row.scenario
+  return {
+    slug: row.slug,
+    format: row.format,
+    title: row.title,
+    difficulty: row.difficulty,
+    is_hero: row.is_hero,
+    status: row.status,
+    tool_slugs: row.tool_slugs,
+    atlas_ids: row.atlas_ids,
+    scenario: {
+      context: s.context,
+      files: s.files,
+      find_line: solution.find_line,
+      approve_block: s.approve_block ? { ...s.approve_block, correct: solution.approve_block?.correct } : null,
+      replay: solution.replay,
+      lesson: solution.lesson,
+      fake_data_only: true,
+    },
+  }
 }

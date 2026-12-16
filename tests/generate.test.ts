@@ -236,8 +236,7 @@ describe("scenes, hints and answers", () => {
   });
 
   it("rejects a title or scene that hints at the answer", () => {
-    const d = asDraft(structuredClone(approveExample));
-    d.title = "A standard install from a trusted source";
+    const d = { ...asDraft(structuredClone(approveExample)), title: "A standard install from a trusted source" };
     const problems = draftProblems(d, checkCtx(d));
     expect(problems.some((p: string) => p.startsWith('title hints at the answer with "standard"'))).toBe(true);
   });

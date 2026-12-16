@@ -85,7 +85,12 @@ export function SceneRound({ drill, auth }: { drill: Drill; auth: string }) {
     started.current = performance.now();
   }, []);
 
-  async function submit(choice: Answer) {
+  /**
+   * @param fromAct the player pressed the act button in an approve-or-block drill without checking:
+   *   that is their answer ("approve"). Right: a lucky verdict. Wrong: show what happened, then let
+   *   them rewind and look (the answer they give then is try 2).
+   */
+  async function submit(choice: Answer, fromAct = false) {
     setBusy(true);
     setError(null);
     const ms = Math.round(performance.now() - started.current);
@@ -95,13 +100,18 @@ export function SceneRound({ drill, auth }: { drill: Drill; auth: string }) {
         p_answer: choice,
         p_time_ms: ms,
         p_try: tryNumber,
-        p_checked_first: !actedFirst,
+        p_checked_first: !(actedFirst || fromAct),
       });
       if (error) {
         setError(error.code === "P0002" ? "This drill is no longer available." : "We couldn't check your answer. Try again.");
         return;
       }
       const r = data as AnswerResult;
+      if (fromAct && !r.correct) {
+        setTryNumber(2);
+        setPhase({ at: "rushed" });
+        return;
+      }
       if (r.retry) {
         setTryNumber(2);
         setSelected(null);
@@ -209,9 +219,12 @@ export function SceneRound({ drill, auth }: { drill: Drill; auth: string }) {
                         <div className="flex flex-wrap gap-3">
                           <button
                             type="button"
+                            disabled={busy}
                             onClick={() => {
                               setActedFirst(true);
-                              setPhase({ at: "rushed" });
+                              // Approve-or-block: acting is approving, so it is the answer.
+                              if (drill.format === "approve_block") submit({ choice: "approve" }, true);
+                              else setPhase({ at: "rushed" });
                             }}
                             className="rounded-md border border-zinc-400 bg-white px-4 py-2 text-sm hover:bg-zinc-100 dark:border-zinc-600 dark:bg-zinc-900 dark:hover:bg-zinc-800"
                           >
@@ -337,7 +350,7 @@ export function SceneRound({ drill, auth }: { drill: Drill; auth: string }) {
         <Modal label={phase.correct ? "Correct" : "Not this time"}>
           <p className="text-5xl" aria-hidden="true">{phase.correct ? "🛡️" : "🔍"}</p>
           <h2 className={`text-2xl font-semibold ${phase.correct ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"}`}>
-            {phase.correct ? (tryNumber === 1 ? "Spotted it!" : "Got it on the second look") : "Not this time"}
+            {verdictTitle(phase.correct, tryNumber, actedFirst, phase.solution)}
           </h2>
           <p className="leading-7">
             {phase.solution.find_line
@@ -345,7 +358,13 @@ export function SceneRound({ drill, auth }: { drill: Drill; auth: string }) {
               : `The safe choice was to ${phase.solution.approve_block?.correct}.`}
           </p>
           {phase.correct && <p className="text-sm text-zinc-500">Time: {(phase.ms / 1000).toFixed(1)} seconds</p>}
-          <p className="text-sm text-zinc-500">{actedFirst ? "You acted before checking, then rewound." : "You checked before acting."}</p>
+          {phase.correct && actedFirst && tryNumber === 1 ? (
+            <p className="rounded-md bg-amber-50 px-3 py-2 text-sm leading-6 dark:bg-amber-950/40">
+              This one was fine to approve, but you didn&apos;t look first. The debrief shows what would have told you it was fine.
+            </p>
+          ) : (
+            <p className="text-sm text-zinc-500">{actedFirst ? "You acted before checking, then rewound." : "You checked before acting."}</p>
+          )}
           <ModalButton
             onClick={() => setPhase({ at: "debrief", card: 0, correct: phase.correct, recorded: phase.recorded, solution: phase.solution })}
           >
@@ -502,4 +521,10 @@ function Debrief(props: {
       )}
     </Modal>
   );
+}
+
+function verdictTitle(correct: boolean, tryNumber: number, actedFirst: boolean, solution: Solution): string {
+  if (!correct) return "Not this time";
+  if (solution.approve_block?.correct === "approve") return actedFirst && tryNumber === 1 ? "Right call, but you got lucky" : "Right call";
+  return tryNumber === 1 ? "Spotted it!" : "Got it on the second look";
 }

@@ -1,6 +1,7 @@
 // Checks every drill in data/drills/ against schemas/drill.schema.json and the safety rules.
 // Usage: npm run validate-drills            (exit code 1 if any drill fails)
-import { loadDrillFiles, validateDrill, validateDrillSet } from './lib/drill-rules.mjs'
+import { loadDrillFiles } from './lib/drill-files.mjs'
+import { validateDrill, validateDrillSet } from './lib/drill-rules.mjs'
 
 const dir = process.argv[2] ?? 'data/drills'
 const files = loadDrillFiles(dir)

@@ -1,0 +1,60 @@
+name: Weekly drafts
+
+# Every Monday: fetch new advisories (npm run ingest), then draft up to a few drills from them with
+# Claude on Amazon Bedrock (npm run generate). Drafts wait at /editor for a person to approve.
+# Amplify Gen 3 has no scheduler of its own, so the schedule lives here.
+#
+# Off until the repository has these settings (Settings > Secrets and variables > Actions > Variables):
+#   AWS_ROLE_ARN          an IAM role this workflow assumes through GitHub's OIDC token (see README)
+#   AMPLIFY_BACKEND_URL   the backend of the environment to write to
+#   BEDROCK_MODEL_ID      e.g. anthropic.claude-opus-5-5
+# Optional variables: BEDROCK_FALLBACK_MODEL_ID, GENERATE_MAX_DRAFTS, GENERATE_MAX_COST_USD, AWS_REGION.
+
+on:
+  schedule:
+    - cron: "0 6 * * 1" # Mondays 06:00 UTC
+  workflow_dispatch:
+    inputs:
+      max:
+        description: "Most drafts to make this run"
+        default: "3"
+
+permissions:
+  id-token: write # lets the job request GitHub's OIDC token for the AWS role
+  contents: read
+
+concurrency:
+  group: weekly-drafts
+  cancel-in-progress: false
+
+jobs:
+  drafts:
+    if: vars.AWS_ROLE_ARN != '' && vars.AMPLIFY_BACKEND_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+      AMPLIFY_BACKEND_URL: ${{ vars.AMPLIFY_BACKEND_URL }}
+      BEDROCK_MODEL_ID: ${{ vars.BEDROCK_MODEL_ID }}
+      BEDROCK_FALLBACK_MODEL_ID: ${{ vars.BEDROCK_FALLBACK_MODEL_ID }}
+      GENERATE_MAX_DRAFTS: ${{ inputs.max || vars.GENERATE_MAX_DRAFTS || '3' }}
+      GENERATE_MAX_COST_USD: ${{ vars.GENERATE_MAX_COST_USD || '1' }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Ingest advisories and ATLAS
+        run: npm run ingest
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }} # raises the advisory API's rate limit
+      - name: Draft drills
+        # Runs even if one ingest source failed: there may still be new items to draft from.
+        if: ${{ !cancelled() }}
+        run: npm run generate

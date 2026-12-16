@@ -15,6 +15,11 @@ export function AccountMenu() {
   if (session.status === "signed-in") {
     return (
       <div className="flex items-center gap-3 text-sm">
+        {session.role === "editor" && (
+          <Link href="/editor" className="hover:underline">
+            Review
+          </Link>
+        )}
         <span className="hidden text-zinc-600 sm:inline dark:text-zinc-400">
           {session.email}
           {session.role === "editor" ? " (editor)" : ""}

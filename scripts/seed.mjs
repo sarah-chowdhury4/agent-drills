@@ -5,7 +5,8 @@
 //           (drills) and the answer, replay and lesson only editors read (drill_solutions)
 import { readFileSync } from 'node:fs'
 import { serviceClient } from './lib/service-client.mjs'
-import { loadDrillFiles, splitDrill, validateDrill, validateDrillSet } from './lib/drill-rules.mjs'
+import { loadDrillFiles } from './lib/drill-files.mjs'
+import { splitDrill, validateDrill, validateDrillSet } from './lib/drill-rules.mjs'
 
 function fail(what, error) {
   console.error(`Seeding ${what} failed: ${error.code ?? ''} ${error.message}`)

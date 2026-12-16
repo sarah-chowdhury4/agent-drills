@@ -233,4 +233,26 @@ describe.skipIf(!url)("row level security (local stack)", () => {
       await service.from("ingest_runs").delete().eq("id", run.data!.id);
     }
   });
+  it("players can't read editor notes, reviews or drafting runs; editors can", async () => {
+    // editor_notes: no authenticated user reads it any more (review notes moved to drill_reviews).
+    expect((await player.from("drills").select("editor_notes").eq("id", ids.approved)).error).not.toBeNull();
+    expect((await player.from("drills").select("id, title, status").eq("id", ids.approved)).data).toHaveLength(1);
+
+    const review = await editor.from("drill_reviews").upsert({ drill_id: ids.draft, note: "test note" }, { onConflict: "drill_id" }).select("reviewed_by").single();
+    expect(review.error).toBeNull();
+    expect(review.data!.reviewed_by).toBeTruthy();
+    expect((await player.from("drill_reviews").select("note").eq("drill_id", ids.draft)).data).toEqual([]);
+    expect((await player.from("drill_reviews").insert({ drill_id: ids.approved, note: "x" })).error).not.toBeNull();
+    expect((await anon.from("drill_reviews").select("note")).error).not.toBeNull();
+
+    const run = await service.from("generate_runs").insert({ model_id: `test-${tag}` }).select("id").single();
+    expect(run.error).toBeNull();
+    try {
+      expect((await player.from("generate_runs").select("id").eq("id", run.data!.id)).data).toEqual([]);
+      expect((await editor.from("generate_runs").select("id").eq("id", run.data!.id)).data).toHaveLength(1);
+      expect((await editor.from("generate_runs").insert({ model_id: "x" })).error).not.toBeNull();
+    } finally {
+      await service.from("generate_runs").delete().eq("id", run.data!.id);
+    }
+  });
 });

@@ -1,6 +1,7 @@
 // The drill validator: schema plus safety rules. Runs everywhere, including CI.
 import { describe, expect, it } from "vitest";
-import { loadDrillFiles, splitDrill, validateDrill, validateDrillSet } from "../scripts/lib/drill-rules.mjs";
+import { loadDrillFiles } from "../scripts/lib/drill-files.mjs";
+import { joinDrill, splitDrill, validateDrill, validateDrillSet } from "../scripts/lib/drill-rules.mjs";
 
 const files = loadDrillFiles("data/drills");
 const hero = files.find((f) => f.drill.is_hero)!.drill;
@@ -20,6 +21,13 @@ describe("hand-written drills", () => {
     for (const { file, drill } of files) expect(validateDrill(drill), file).toEqual([]);
     expect(validateDrillSet(files.map((f) => f.drill))).toEqual([]);
     expect(files.filter((f) => f.drill.is_hero)).toHaveLength(1);
+  });
+
+  it("joinDrill puts a split drill back together exactly", () => {
+    for (const { drill } of files) {
+      const { row, solution } = splitDrill(drill);
+      expect(joinDrill(row, solution)).toEqual(drill);
+    }
   });
 
   it("the player-facing part never contains the answer, replay or lesson", () => {

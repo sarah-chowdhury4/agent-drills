@@ -55,11 +55,32 @@ npm run validate-drills   # checks every drill against the schema and the safety
 
 Then open http://localhost:3000/try to play the sample drill without an account.
 
+### Collect advisories (optional)
+
+```
+npm run ingest              # new advisories since the last run (60 days on the first run)
+npm run ingest -- --dry-run # show what would be stored, write nothing
+```
+
+The job reads the GitHub Advisory Database and OSV, keeps advisories about agent-related packages (the list in `data/agent-packages.json`), and loads the MITRE ATLAS techniques. It stores facts and a summary it writes itself, never the advisory's text, plus a link to the source. GitHub allows 60 requests an hour without a token, which cuts a 60-day run short. For a full run, put a GitHub token in a git-ignored `.env` file in the repo folder:
+
+```
+GITHUB_TOKEN=<your token>
+```
+
+Any token works; it needs no scopes. If you use the GitHub CLI, `gh auth token` prints one.
+
 To make an account an editor (after it has signed up): `npm run set-editor -- <email>`.
 
 ## How the Amplify skill was used
 
 See [docs/proof/](docs/proof/build-log.md).
+
+## Data sources
+
+- [GitHub Advisory Database](https://github.com/github/advisory-database), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). AgentDrills stores facts from it (IDs, package names, versions, severity, CWE IDs, dates) and links to each advisory.
+- [OSV](https://osv.dev), which aggregates advisories from many sources, each under its own licence.
+- [MITRE ATLAS](https://atlas.mitre.org) technique IDs, names and links, from [atlas-data](https://github.com/mitre-atlas/atlas-data) (Apache-2.0, (c) The MITRE Corporation). MITRE ATLAS is a trademark of The MITRE Corporation.
 
 ## License
 

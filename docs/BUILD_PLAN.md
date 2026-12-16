@@ -89,6 +89,13 @@ Report findings with links before relying on them.
 5. **Q5 (needed for M3):** OSV and GitHub Advisory Database: the API endpoints, how to find agent-related packages (MCP servers, agent plugins, skills) by keyword or package list, rate limits, and data licences.
 6. **Q6 (needed for M3):** MITRE ATLAS data in `github.com/mitre-atlas/atlas-data`: file format (`dist/ATLAS-latest.yaml`), licence and attribution requirements.
 
+**Answers so far (checked Dec 16, 2026):**
+- **Q3:** roles live in `profiles.role`; RLS policies call `private.is_editor()`, a `SECURITY DEFINER` function in a schema the Data API doesn't serve (see the M1 migration).
+- **Q5, GitHub:** `GET https://api.github.com/advisories` with `ecosystem`, `type` (`reviewed` by default, `malware` must be asked for), `published=>=YYYY-MM-DD`, `per_page` (max 100), and cursor paging in the `Link` header. There is no keyword search, so relevance is decided by package name and advisory text. Rate limit: 60 requests an hour unauthenticated, 5,000 with a token. Licence: CC BY 4.0. Sources: [API](https://docs.github.com/en/rest/security-advisories/global-advisories), [rate limits](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api), [advisory-database README](https://github.com/github/advisory-database).
+- **Q5, OSV:** `POST https://api.osv.dev/v1/querybatch` (by exact package) and `GET /v1/vulns/{id}`; no endpoint lists recent records (the GCS dumps and `modified_id.csv` do, but they're large). No documented API rate limit. Licence varies by upstream source (GitHub advisories CC BY 4.0, PyPI advisories, OpenSSF malicious-packages, and others). Sources: [API](https://google.github.io/osv.dev/api/), [data](https://google.github.io/osv.dev/data/).
+- **Q5, decision:** GitHub finds new agent-related advisories by name and text; OSV checks the exact packages in `data/agent-packages.json`. OSV records that are GitHub advisories are stored under the GHSA ID, so they dedupe. We store structured facts and a summary we generate, never the advisory's own text, plus a link to the source.
+- **Q6:** `dist/v6/ATLAS-latest.yaml` holds the name of the current file (`ATLAS-2026.11.yaml`, format 6.2.0). `techniques` is a map keyed by ID with `name`; parents come from `specializes` and tactics from `achieves` in the top-level `relationships`. Licence: Apache-2.0, (c) The MITRE Corporation; no separate attribution rule is stated, but we credit MITRE ATLAS and link each technique to atlas.mitre.org. Source: [atlas-data](https://github.com/mitre-atlas/atlas-data).
+
 ---
 
 ## Tech stack
@@ -220,13 +227,17 @@ assessment_responses(id PK, user_id, item_id, phase text check (phase in ('pre',
 
 ### M3: Ingest and tagging (target Dec 19; needs Q5, Q6)
 
-- [ ] `jobs/ingest`: fetch new advisories from the chosen sources since the last run.
+- [x] `jobs/ingest`: fetch new advisories from the chosen sources since the last run.
   - Filter to agent-related packages using a keyword and package list in `data/agent-packages.json`.
   - Dedupe on `(source, source_id)`.
   - Store facts only.
-- [ ] Load ATLAS techniques from the official data file; AI-suggested ATLAS IDs are stored as suggestions for the editor to confirm.
-- [ ] Runnable by hand: `npm run ingest`. Logs counts: fetched, relevant, new, skipped.
+- [x] Load ATLAS techniques from the official data file; AI-suggested ATLAS IDs are stored as suggestions for the editor to confirm.
+- [x] Runnable by hand: `npm run ingest`. Logs counts: fetched, relevant, new, skipped.
 - [ ] **Acceptance:** a run over the last 60 days produces a believable list; a second run adds nothing duplicate.
+  - Sources: GitHub Advisory Database (finds agent-related packages by name and text) and OSV (the exact packages in `data/agent-packages.json`); see the Q5 answer.
+  - Stored: `source_items` with `kind`, `ecosystem`, `severity`, `cwe_ids`, `facts` and a generated summary; `atlas_suggested` holds rule-based ATLAS suggestions (malicious MCP or skill package: AML.T0010.005 + AML.T0011.002; other malware: AML.T0010.001 + AML.T0011.001; prompt injection: AML.T0051; command or code injection in an MCP package: AML.T0053) for the editor to confirm into `atlas_ids`. M4 adds Bedrock's suggestions to the same column.
+  - Each run writes one `ingest_runs` row per source; a run cut short (rate limit) leaves the next run's start date unchanged.
+  - M4 note: drafting needs more than our one-line summary. Fetch the advisory text at drafting time from its link, pass it to Bedrock, and don't store it.
 
 ### M4: Generation and editor queue (target Dec 23; needs Q1, Q2)
 

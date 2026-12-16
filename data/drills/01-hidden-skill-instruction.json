@@ -6,7 +6,7 @@
   "is_hero": true,
   "status": "approved",
   "tool_slugs": ["agent-skills", "skill-registries"],
-  "atlas_ids": ["AML.T0051.001", "AML.T0010"],
+  "atlas_ids": ["AML.T0051.001", "AML.T0010.005"],
   "scenario": {
     "context": "You asked your coding agent to tidy up date formatting. It found a skill called tidy-dates on a community skill registry and wants to install it. Your agent will follow every line of SKILL.md. Click the line you would not let it follow.",
     "files": [

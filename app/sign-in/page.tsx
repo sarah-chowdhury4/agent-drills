@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { backend, ensureProfile } from "@/lib/backend";
-import { announceAuthChange } from "@/lib/use-session";
+import Link from "next/link";
+import { announceAuthChange, useSession } from "@/lib/use-session";
 
 const MESSAGES: Record<string, string> = {
   INVALID_EMAIL_OR_PASSWORD: "That email and password don't match an account.",
@@ -20,6 +21,7 @@ function friendly(code: string | undefined): string {
 
 export default function SignInPage() {
   const router = useRouter();
+  const session = useSession();
   const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -83,6 +85,25 @@ export default function SignInPage() {
   }
 
   const isSignUp = mode === "sign-up";
+  if (session.status === "signed-in" && !pending && !busy) {
+    return (
+      <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-4 px-6 py-16">
+        <h1 className="text-2xl font-semibold">You&apos;re signed in</h1>
+        <p className="text-sm text-zinc-700 dark:text-zinc-300">
+          Signed in as <strong>{session.email}</strong>.
+          {!session.emailVerified && " Your email isn't verified yet."}
+        </p>
+        <div className="flex gap-4 text-sm">
+          <Link href="/drills" className="underline underline-offset-4">
+            Go to drills
+          </Link>
+          <Link href="/account" className="underline underline-offset-4">
+            {session.emailVerified ? "Your account" : "Verify your email"}
+          </Link>
+        </div>
+      </main>
+    );
+  }
   if (pending && !error) {
     return (
       <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-4 px-6 py-16">

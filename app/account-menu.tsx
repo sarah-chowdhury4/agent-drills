@@ -20,10 +20,15 @@ export function AccountMenu() {
             Review
           </Link>
         )}
-        <span className="hidden text-zinc-600 sm:inline dark:text-zinc-400">
+        {!session.emailVerified && (
+          <Link href="/account" className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+            Verify email
+          </Link>
+        )}
+        <Link href="/account" className="hidden text-zinc-600 hover:underline sm:inline dark:text-zinc-400" title="Your account">
           {session.email}
           {session.role === "editor" ? " (editor)" : ""}
-        </span>
+        </Link>
         <button
           type="button"
           className="shrink-0 whitespace-nowrap rounded-md border border-zinc-300 px-3 py-1 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"

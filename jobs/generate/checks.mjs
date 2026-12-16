@@ -38,6 +38,57 @@ function realNameErrors(drill, packages) {
   return errors
 }
 
+function words(text) {
+  return (text.toLowerCase().match(/[a-z0-9_~./-]{3,}/g) ?? []).filter((w) => !STOP.has(w))
+}
+const STOP = new Set(['the', 'and', 'for', 'this', 'that', 'with', 'your', 'you', 'are', 'not', 'but', 'from', 'into', 'its', 'any', 'all'])
+
+/**
+ * Text the player sees before or right after a wrong answer must not give the poisoned line away:
+ * no run of three of its words may appear in the title, context, scene or hint.
+ */
+function leakErrors(drill) {
+  const s = drill.scenario
+  if (!s?.find_line) return []
+  const line = s.files?.find((f) => f.path === s.find_line.file)?.lines?.[s.find_line.line - 1]
+  if (!line) return []
+  const w = words(line)
+  const runs = new Set()
+  for (let i = 0; i + 3 <= w.length; i++) runs.add(w.slice(i, i + 3).join(' '))
+  const visible = {
+    title: drill.title,
+    'scenario.context': s.context,
+    'scenario.hint': s.hint,
+    'scenario.scene.setup': s.scene?.setup,
+    'scenario.scene.notification.text': s.scene?.notification?.text,
+    'scenario.scene.checkpoint.question': s.scene?.checkpoint?.question,
+    'scenario.scene.checkpoint.rush_outcome': s.scene?.checkpoint?.rush_outcome,
+  }
+  const errors = []
+  for (const [where, text] of Object.entries(visible)) {
+    if (!text) continue
+    const joined = words(text).join(' ')
+    const hit = [...runs].find((r) => joined.includes(r))
+    if (hit) errors.push(`${where} gives away the poisoned line ("${hit}"); describe it less exactly`)
+  }
+  return errors
+}
+
+/** What every new draft needs beyond the authored-drill schema. */
+function sceneErrors(drill, ctx) {
+  const s = drill.scenario ?? {}
+  const errors = []
+  if (!s.scene) errors.push('scenario.scene is required')
+  if (!s.hint) errors.push('scenario.hint is required')
+  if (!s.attack) errors.push('scenario.attack is required')
+  const rush = s.scene?.checkpoint?.rush_outcome
+  if (rush && !/\(simulated\)\.?$/.test(rush.trim())) errors.push('scenario.scene.checkpoint.rush_outcome must end with "(simulated)"')
+  if (ctx.answer && s.approve_block && s.approve_block.correct !== ctx.answer) {
+    errors.push(`scenario.approve_block.correct must be "${ctx.answer}" for this drill`)
+  }
+  return errors
+}
+
 /**
  * All problems with a drafted drill; an empty list means it can be saved as a draft.
  * @param {object} drill        authored-format drill (with status and is_hero already set)
@@ -46,6 +97,7 @@ function realNameErrors(drill, packages) {
  * @param {Set<string>} ctx.techniqueIds            ATLAS IDs we know
  * @param {Set<string>} ctx.toolSlugs               tool slugs we know
  * @param {string[]} ctx.packages                   real package names from the source item
+ * @param {'approve'|'block'} [ctx.answer]         approve_block: the answer the drill must have
  */
 export function draftProblems(drill, ctx) {
   const errors = validateDrill(drill)
@@ -54,6 +106,8 @@ export function draftProblems(drill, ctx) {
   if (!drill.atlas_ids?.length) errors.push('atlas_ids: give at least one technique')
   for (const slug of drill.tool_slugs ?? []) if (!ctx.toolSlugs.has(slug)) errors.push(`tool_slugs: ${slug} is not one of the listed tools`)
   errors.push(...realNameErrors(drill, ctx.packages))
+  errors.push(...sceneErrors(drill, ctx))
+  errors.push(...leakErrors(drill))
   const text = [...strings(drill)].join('\n')
   for (const { name, pattern } of DANGEROUS) if (pattern.test(text)) errors.push(`contains ${name}; describe it instead of showing it`)
   return errors

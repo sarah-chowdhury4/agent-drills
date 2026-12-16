@@ -27,9 +27,10 @@ function uniqueSlug(slug, itemId, taken) {
  * @param {string[]} p.ctx.tools                    tool slugs
  * @param {Record<string, object>} p.ctx.examples   format -> approved example drill
  * @param {Set<string>} p.ctx.slugs                 slugs already used by drills
+ * @param {'approve'|'block'} [p.answer]            approve_block only: the answer the drill must have
  * @returns {Promise<{ok: boolean, drill?: Record<string, any>, tries: {usage?: object, problems: string[]}[]}>}
  */
-export async function draftFromItem({ item, callModel, ctx }) {
+export async function draftFromItem({ item, callModel, ctx, answer }) {
   const format = formatFor(item)
   const suggested = (item.atlas_suggested ?? []).filter((id) => ctx.techniques.has(id))
   // Fall back to the broad techniques every drill on this site is about.
@@ -40,12 +41,21 @@ export async function draftFromItem({ item, callModel, ctx }) {
     techniqueIds: new Set(ctx.techniques.keys()),
     toolSlugs: new Set(ctx.tools),
     packages: item.packages ?? [],
+    answer: format === 'approve_block' ? answer ?? 'block' : undefined,
   }
 
   const tries = []
   let problems = []
   for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
-    const text = taskMessage({ format, fact: factSummary(item), techniques, tools: ctx.tools, example: ctx.examples[format], problems })
+    const text = taskMessage({
+      format,
+      fact: factSummary(item),
+      techniques,
+      tools: ctx.tools,
+      example: ctx.examples[format],
+      answer: checkCtx.answer,
+      problems,
+    })
     let reply
     try {
       reply = await callModel(text)
@@ -79,4 +89,14 @@ export async function draftFromItem({ item, callModel, ctx }) {
     problems = t.problems
   }
   return { ok: false, tries }
+}
+
+/**
+ * Which answer the next approve-or-block draft should have, so players can't learn "always block":
+ * "approve" while fewer than a third of the approve-or-block drills (drafts and approved) have it.
+ * @param {{approve: number, block: number}} counts
+ */
+export function nextAnswer(counts) {
+  const total = counts.approve + counts.block
+  return counts.approve * 3 < total ? 'approve' : 'block'
 }

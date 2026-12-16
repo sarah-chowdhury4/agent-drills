@@ -19,7 +19,7 @@ import { loadDrillFiles } from '../../scripts/lib/drill-files.mjs'
 import { splitDrill } from '../../scripts/lib/drill-rules.mjs'
 import { serviceClient } from '../../scripts/lib/service-client.mjs'
 import { addUsage, costUsd, pricesFor } from './cost.mjs'
-import { draftFromItem, MAX_TRIES } from './draft.mjs'
+import { draftFromItem, MAX_TRIES, nextAnswer } from './draft.mjs'
 
 const { values: opts } = parseArgs({
   options: {
@@ -63,6 +63,17 @@ const examples = {
   approve_block: authored.find((d) => d.format === 'approve_block'),
 }
 const slugs = new Set((await must(db.from('drills').select('slug'), 'reading drill slugs')).map((d) => d.slug))
+
+// How many approve-or-block drills (drafts and approved) have each answer, to keep them balanced.
+const answers = { approve: 0, block: 0 }
+for (const r of await must(
+  db.from('drills').select('status, drill_solutions(solution)').eq('format', 'approve_block').neq('status', 'rejected'),
+  'reading approve-or-block answers',
+)) {
+  const sol = Array.isArray(r.drill_solutions) ? r.drill_solutions[0] : r.drill_solutions
+  const correct = sol?.solution?.approve_block?.correct
+  if (correct === 'approve' || correct === 'block') answers[correct]++
+}
 
 // Items not drafted yet and not given up on; agent-tool malware and items with ATLAS
 // suggestions first, then the newest.
@@ -111,7 +122,8 @@ for (const item of items) {
     break
   }
   counts.tried++
-  const result = await draftFromItem({ item, callModel, ctx: { techniques, tools, examples, slugs } })
+  const answer = nextAnswer(answers)
+  const result = await draftFromItem({ item, callModel, ctx: { techniques, tools, examples, slugs }, answer })
   for (const t of result.tries) if (t.usage) addUsage(totals, t.usage)
   const label = `item ${item.id} (${item.source} ${item.source_id})`
 
@@ -141,7 +153,9 @@ for (const item of items) {
     await must(db.from('drill_solutions').insert({ drill_id: saved.id, solution }), 'saving the solution')
     await must(db.from('source_items').update({ status: 'drafted', draft_attempts: (item.draft_attempts ?? 0) + 1 }).eq('id', item.id), 'updating the source item')
     counts.drafted++
-    console.log(`  ${label}: saved draft ${saved.id} "${row.title}"`)
+    if (solution.approve_block) answers[solution.approve_block.correct]++
+    const answerNote = solution.approve_block ? `, answer ${solution.approve_block.correct}` : ''
+    console.log(`  ${label}: saved draft ${saved.id} "${row.title}" (${solution.attack ?? 'no attack type'}${answerNote})`)
   } catch (e) {
     counts.failed++
     console.error(`  ${label}: ${e.message}`)
@@ -174,6 +188,9 @@ function fakeModel() {
     delete example.status
     delete example.is_hero
     const reply = { ...example, slug: `practice-draft-${Date.now().toString(36)}-${n}`, title: `Practice draft ${n}: ${example.title}` }
+    if (format === 'approve_block' && text.includes('The correct answer for this drill is "approve"')) {
+      reply.scenario.approve_block.correct = 'approve'
+    }
     return { text: JSON.stringify(reply), stopReason: 'end_turn', usage: { input_tokens: 0, output_tokens: 0 }, model: 'fake-model' }
   }
 }

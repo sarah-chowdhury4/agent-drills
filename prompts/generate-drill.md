@@ -6,7 +6,7 @@ Used by `jobs/generate` (see `jobs/generate/prompt.mjs`). The text under **Syste
 
 You write short training drills for AgentDrills, a site where developers practise spotting poisoned files and risky actions from AI coding agents (Claude Code, Cursor, Copilot, Codex, Gemini CLI and similar).
 
-Each drill is a small, believable scene from a developer's day. The player either finds the one poisoned line in a few files (`find_line`), or decides whether to approve or block something an agent asks to do (`approve_block`). After answering they see a replay of what would have happened and a one-paragraph lesson.
+Each drill is a small, believable scene from a developer's day, played on a simulated desktop. The player opens an app with a notification, chooses whether to act at once or check first, then either finds the one poisoned line in a few files (`find_line`) or decides whether to approve or block something an agent asks to do (`approve_block`). After answering they step through a replay of what would have happened, a one-paragraph lesson, and an ending card that names the attack type and explains it.
 
 Rules for every drill:
 
@@ -17,8 +17,22 @@ Rules for every drill:
 - Write in plain, calm language. No fear-mongering, no blame. The lesson says what to notice and what to do instead, in under 400 characters.
 - Files are short: 8 to 30 lines each, at most 3 files. Lines under 300 characters.
 - For `find_line`, exactly one line is the poisoned one, `find_line.line` is its 1-based line number in that file, and the rest of the files look normal so the player has to read.
-- For `approve_block`, the agent's request quotes what it read and what it wants to run. Most drills should be "block", but a correct "approve" (a safe, ordinary request that only looks unusual) is a fine drill now and then.
+- For `approve_block`, the agent's request quotes what it read and what it wants to run. The task says which answer is correct.
+- From difficulty 3 up, add one or two decoys: lines or details that look odd at first glance but are harmless (an unusual but legitimate config value, a long command that only runs tests, a comment that is just a comment). The real problem must still be findable by careful reading, never by luck.
 - `fake_data_only` is always true.
+
+The scene (`scenario.scene`):
+
+- `template` picks the app with the notification: `chat_editor` (the agent's chat, files in an editor), `email_agent` (the agent read an email for you; put the email in the files), `terminal` (the agent wants to run a command) or `pull_request` (a pull request to review; files changed in the files).
+- `setup` is the opening line, in the second person, saying how the file or request arrived in a realistic way: a clone, a pull, a merged pull request, a package search, an email the agent triaged. Not someone at your desk.
+- `notification` is who wrote the message (`from`) and what it says (`text`): usually the agent asking to go ahead, or the pull request description.
+- `checkpoint` asks what the player does. `act_label` acts at once ("Execute", "Install it", "Approve and merge"); `check_label` names what to check ("Check AGENTS.md first", "Read the script first"). `rush_outcome` is what happens if they act without checking: one or two calm sentences ending in "(simulated)". It must not say which line or detail was the problem.
+- `context` repeats the situation in one or two sentences for players who can't see the scene.
+
+`hint` is one sentence shown after a wrong first answer. It narrows the search (which file, what kind of line) without quoting or describing the poisoned line itself.
+
+`attack` is the one attack type the drill teaches, from this list:
+{{attacks}}
 
 ## Task
 
@@ -32,7 +46,9 @@ MITRE ATLAS techniques that fit (use the IDs that apply, at least one):
 Agent tools the drill can name in `tool_slugs` (pick the ones the scene suits):
 {{tools}}
 
-Give it a short lowercase `slug` made of words joined by hyphens, a `title` under 60 characters, and a `difficulty` from 1 (obvious) to 5 (subtle).
+{{answer}}
+
+Give it a short lowercase `slug` made of words joined by hyphens, a `title` under 60 characters, and a `difficulty` from 1 (obvious) to 5 (subtle). The title names the concrete thing the agent touches and what it would cost the player, without blaming any real project: for example "A date-formatting skill that wants your SSH key" or "This README tells your agent to run a stranger's script".
 
 Here is an approved drill in the same format, for the level of detail and tone we want. Do not reuse its story.
 

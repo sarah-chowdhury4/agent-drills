@@ -4,8 +4,9 @@
 // Structured outputs accept only part of JSON Schema: no string length, numeric range, array
 // size or uniqueness constraints, and every object needs additionalProperties: false. Those
 // keywords are removed here, and an array const becomes an array of enum values. drill-rules.mjs
-// still checks the full schema afterwards, so a reply that breaks one of them is caught and retried. `status` and `is_hero` are left out: the job
-// always saves drafts that are not the hero.
+// still checks the full schema afterwards, so a reply that breaks one of them is caught and
+// retried. `status` and `is_hero` are left out: the job always saves drafts that are not the hero.
+// `scene`, `hint` and `attack` are optional in authored drills but required of drafts.
 import schema from '../../schemas/drill.schema.json' with { type: 'json' }
 
 const DROP = new Set(['$schema', '$id', 'minLength', 'maxLength', 'minimum', 'maximum', 'minItems', 'maxItems', 'uniqueItems', 'pattern'])
@@ -28,9 +29,16 @@ function strip(node) {
   return out
 }
 
+// Optional in authored drills (older drills have none), required of every new draft.
+const DRAFT_REQUIRED = ['scene', 'hint', 'attack']
+
 export function outputSchema() {
   const s = strip(schema)
   for (const f of JOB_FIELDS) delete s.properties[f]
   s.required = s.required.filter((f) => !JOB_FIELDS.includes(f))
+  const scenario = s.properties.scenario
+  // A draft always has a scene: keep only the object branch of "null or scene".
+  scenario.properties.scene = scenario.properties.scene.anyOf.find((b) => b.type === 'object')
+  scenario.required = [...scenario.required, ...DRAFT_REQUIRED]
   return s
 }

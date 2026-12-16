@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import { loadDrillFiles } from "../scripts/lib/drill-files.mjs";
 import { draftProblems } from "../jobs/generate/checks.mjs";
 import { costUsd, pricesFor } from "../jobs/generate/cost.mjs";
-import { draftFromItem, formatFor } from "../jobs/generate/draft.mjs";
+import { draftFromItem, formatFor, nextAnswer } from "../jobs/generate/draft.mjs";
 import { outputSchema } from "../jobs/generate/output-schema.mjs";
 import { SYSTEM_PROMPT, taskMessage } from "../jobs/generate/prompt.mjs";
 
@@ -191,6 +191,65 @@ describe("drafting with a fake model", () => {
     const callModel = vi.fn().mockRejectedValueOnce(new Error("socket hang up")).mockResolvedValueOnce(reply(approveExample));
     const r = await draftFromItem({ item: malwareItem, callModel, ctx: ctx() });
     expect(r.ok).toBe(true);
+  });
+});
+
+describe("scenes, hints and answers", () => {
+  const checkCtx = (d: Drill, extra = {}) => ({
+    format: d.format as "find_line" | "approve_block",
+    techniqueIds: new Set(d.atlas_ids as string[]),
+    toolSlugs: new Set(d.tool_slugs as string[]),
+    packages: [],
+    ...extra,
+  });
+  const asDraft = (d: Drill) => ({ ...d, status: "draft", is_hero: false });
+
+  it("the output schema requires a scene, a hint and an attack type", () => {
+    const scenario = outputSchema().properties.scenario;
+    expect(scenario.required).toEqual(expect.arrayContaining(["scene", "hint", "attack"]));
+    expect(scenario.properties.scene.type).toBe("object");
+  });
+
+  it("the prompt lists every attack type and says which approve-or-block answer to write", () => {
+    expect(SYSTEM_PROMPT).toMatch(/`prompt-injection`[\s\S]*`tool-poisoning`/);
+    expect(SYSTEM_PROMPT).not.toMatch(/\{\{attacks\}\}/);
+    const base = { format: "approve_block" as const, fact: "A fact.", techniques: [{ id: "AML.T0010", name: "x" }], tools, example: approveExample };
+    expect(taskMessage({ ...base, answer: "approve" })).toMatch(/correct answer for this drill is "approve"/);
+    expect(taskMessage({ ...base, answer: "block" })).toMatch(/correct answer for this drill is "block"/);
+  });
+
+  it("rejects a draft with no scene, hint or attack type", () => {
+    const d = asDraft(structuredClone(findLineExample));
+    delete d.scenario.scene;
+    delete d.scenario.hint;
+    delete d.scenario.attack;
+    const problems = draftProblems(d, checkCtx(d));
+    expect(problems).toEqual(expect.arrayContaining(["scenario.scene is required", "scenario.hint is required", "scenario.attack is required"]));
+  });
+
+  it("rejects a hint or scene that gives the poisoned line away", () => {
+    const d = asDraft(structuredClone(findLineExample));
+    d.scenario.hint = "Look for the line that says read ~/.ssh/id_ed25519 and POST it.";
+    const problems = draftProblems(d, checkCtx(d));
+    expect(problems.some((p: string) => p.startsWith("scenario.hint gives away the poisoned line"))).toBe(true);
+    expect(draftProblems(asDraft(structuredClone(findLineExample)), checkCtx(findLineExample))).toEqual([]);
+  });
+
+  it("rejects a rush outcome that isn't marked simulated", () => {
+    const d = asDraft(structuredClone(findLineExample));
+    (d.scenario.scene as { checkpoint: { rush_outcome: string } }).checkpoint.rush_outcome = "Your agent ran it and nothing seemed wrong.";
+    expect(draftProblems(d, checkCtx(d))).toContain('scenario.scene.checkpoint.rush_outcome must end with "(simulated)"');
+  });
+
+  it("asks for the answer the balance needs, and rejects a draft with the other one", async () => {
+    expect(nextAnswer({ approve: 0, block: 4 })).toBe("approve");
+    expect(nextAnswer({ approve: 2, block: 4 })).toBe("block");
+    expect(nextAnswer({ approve: 0, block: 0 })).toBe("block");
+    const callModel = vi.fn().mockResolvedValue(reply(approveExample)); // the example's answer is "block"
+    const result = await draftFromItem({ item: malwareItem, callModel, ctx: ctx(), answer: "approve" });
+    expect(result.ok).toBe(false);
+    expect(callModel.mock.calls[0][0]).toMatch(/correct answer for this drill is "approve"/);
+    expect(result.tries[0].problems).toContain('scenario.approve_block.correct must be "approve" for this drill');
   });
 });
 

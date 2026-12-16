@@ -50,7 +50,7 @@ describe.skipIf(!url)("row level security (local stack)", () => {
 
   async function signedIn(name: string): Promise<{ client: Client; id: string }> {
     const email = `rls-${name}-${tag}@example.com`;
-    const created = await admin.createUser({ email, password, name });
+    const created = await admin.createUser({ email, password, name, data: { emailVerified: true } });
     if (created.error || !created.data.user) throw new Error(`createUser: ${created.error?.message}`);
     userIds.push(created.data.user.id);
     const client = createClient(url!, LOCAL_KEY);

@@ -10,6 +10,7 @@ const MESSAGES: Record<string, string> = {
   USER_ALREADY_EXISTS_USE_ANOTHER_EMAIL: "An account with this email already exists. Sign in instead.",
   PASSWORD_TOO_SHORT: "Use a password of at least 10 characters.",
   INVALID_EMAIL: "Enter a valid email address.",
+  EMAIL_NOT_VERIFIED: "Verify your email first: open the link we sent you. We've just sent a new one.",
   over_request_rate_limit: "Too many attempts. Wait a minute and try again.",
 };
 
@@ -22,6 +23,20 @@ export default function SignInPage() {
   const [mode, setMode] = useState<"sign-in" | "sign-up">("sign-in");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // Set after sign-up (or an unverified sign-in): the address waiting for its verification link.
+  const [pending, setPending] = useState<string | null>(null);
+  const [resent, setResent] = useState(false);
+
+  // The emailed link brings the person back here to sign in.
+  const callbackURL = () => `${window.location.origin}/sign-in`;
+
+  async function resend() {
+    if (!pending) return;
+    setResent(false);
+    const result = await backend().auth.resendVerificationEmail({ email: pending, callbackURL: callbackURL() });
+    if (result.error) setError(friendly(result.error.code));
+    else setResent(true);
+  }
 
   async function onSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -34,14 +49,23 @@ export default function SignInPage() {
       const auth = backend().auth;
       const result =
         mode === "sign-up"
-          ? await auth.signUp.email({ email, password, name: email.split("@")[0] })
+          ? await auth.signUp.email({ email, password, name: email.split("@")[0], callbackURL: callbackURL() })
           : await auth.signIn.email({ email, password });
       if (result.error) {
+        if (result.error.code === "EMAIL_NOT_VERIFIED") setPending(email);
         setError(friendly(result.error.code));
         return;
       }
       const { data } = await auth.getSession();
-      const userId = data?.session?.user?.id;
+      // Only a session for the address just entered counts: someone already signed in as another
+      // account keeps that session after signing up a new one.
+      const sessionUser = data?.session?.user;
+      const userId = sessionUser?.email?.toLowerCase() === email.toLowerCase() ? sessionUser.id : undefined;
+      if (mode === "sign-up" && !userId) {
+        // Verification is required: sign-up creates the account but no session until the link is opened.
+        setPending(email);
+        return;
+      }
       if (userId) {
         const profile = await ensureProfile(userId);
         if ("error" in profile) {
@@ -59,6 +83,30 @@ export default function SignInPage() {
   }
 
   const isSignUp = mode === "sign-up";
+  if (pending && !error) {
+    return (
+      <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-4 px-6 py-16">
+        <h1 className="text-2xl font-semibold">Check your email</h1>
+        <p className="text-sm text-zinc-700 dark:text-zinc-300">
+          We sent a link to <strong>{pending}</strong>. Open it to verify your address, then sign in.
+        </p>
+        {resent && <p className="text-sm text-zinc-600 dark:text-zinc-400">Sent again. It can take a minute to arrive.</p>}
+        <button type="button" onClick={resend} className="self-start text-sm underline underline-offset-4">
+          Send the link again
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setPending(null);
+            setMode("sign-in");
+          }}
+          className="self-start text-sm underline underline-offset-4"
+        >
+          Back to sign in
+        </button>
+      </main>
+    );
+  }
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-6 py-16">
       <h1 className="text-2xl font-semibold">{isSignUp ? "Create an account" : "Sign in"}</h1>

@@ -8,8 +8,7 @@
 //   --fake-model   use a canned reply instead of Bedrock: no cost, for trying the pipeline locally
 //
 // Settings (environment):
-//   BEDROCK_MODEL_ID           required, e.g. anthropic.claude-opus-5-5
-//   BEDROCK_FALLBACK_MODEL_ID  optional; used when the first model declines, e.g. anthropic.claude-opus-4-8
+//   BEDROCK_MODEL_ID           required: a Bedrock inference profile ID, e.g. us.anthropic.claude-opus-4-6-v1
 //   AWS_REGION                 Bedrock region (default us-east-1)
 //   GENERATE_EFFORT            low | medium | high (default medium)
 //   GENERATE_MAX_COST_USD      stop starting new drafts once the run's estimated cost passes this (default 1)
@@ -38,7 +37,7 @@ const maxCost = Number(process.env.GENERATE_MAX_COST_USD ?? 1)
 const modelId = fake ? 'fake-model' : process.env.BEDROCK_MODEL_ID
 if (!modelId) {
   console.error('generate: BEDROCK_MODEL_ID is not set, so no drafts were made.')
-  console.error('  Set it to a Bedrock model ID, for example: BEDROCK_MODEL_ID=anthropic.claude-opus-5-5')
+  console.error('  Set it to a Bedrock model ID, for example: BEDROCK_MODEL_ID=us.anthropic.claude-opus-4-6-v1')
   console.error('  To try the pipeline without Bedrock, run: npm run generate -- --fake-model')
   process.exit(1)
 }
@@ -91,7 +90,6 @@ const callModel = fake
   ? fakeModel()
   : (await import('./model.mjs')).bedrockModel({
       modelId,
-      fallbackModelId: process.env.BEDROCK_FALLBACK_MODEL_ID || undefined,
       region: process.env.AWS_REGION || 'us-east-1',
       effort: process.env.GENERATE_EFFORT || 'medium',
     })
@@ -124,7 +122,9 @@ for (const item of items) {
     else counts.rejected++
     console.log(`  ${label}: ${modelFailed ? 'model call failed' : 'rejected'} after ${result.tries.length} tries: ${last.slice(0, 3).join('; ')}`)
     notes.push(`${label}: ${last[0] ?? 'unknown problem'}`)
-    if (!dryRun) await must(db.from('source_items').update({ draft_attempts: (item.draft_attempts ?? 0) + 1 }).eq('id', item.id), 'updating the source item')
+    // Only a draft that failed the checks counts against the item; a Bedrock outage or denied
+    // access says nothing about the item, so it is tried again next run.
+    if (!dryRun && !modelFailed) await must(db.from('source_items').update({ draft_attempts: (item.draft_attempts ?? 0) + 1 }).eq('id', item.id), 'updating the source item')
     continue
   }
 

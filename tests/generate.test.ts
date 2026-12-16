@@ -76,6 +76,15 @@ describe("output schema", () => {
     })(s);
     expect(objects.length).toBeGreaterThan(3);
     for (const o of objects) expect(o.additionalProperties).toBe(false);
+    // No const holding an array or object ("Schema type 'const - complex' is not supported" on Opus 4.6).
+    (function noComplexConst(n: unknown) {
+      if (Array.isArray(n)) n.forEach(noComplexConst);
+      else if (n && typeof n === "object") {
+        const o = n as Record<string, unknown>;
+        if ("const" in o) expect(typeof o.const).not.toBe("object");
+        Object.values(o).forEach(noComplexConst);
+      }
+    })(s);
     expect(Object.keys(s.properties)).not.toContain("status");
     expect(Object.keys(s.properties)).not.toContain("is_hero");
   });

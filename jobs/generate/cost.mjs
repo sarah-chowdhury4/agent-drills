@@ -10,10 +10,13 @@ const LIST_PRICES = {
   'claude-sonnet-5-5': { input: 2, output: 10 },
   'claude-haiku-5-5': { input: 0.1, output: 0.5 },
   'claude-opus-4-8': { input: 5, output: 25 },
+  'claude-opus-4-6': { input: 5, output: 25 },
+  'claude-sonnet-4-6': { input: 3, output: 15 },
+  'claude-haiku-4-5': { input: 1, output: 5 },
 }
 
 /**
- * Prices per million tokens for a Bedrock model ID such as anthropic.claude-opus-5-5.
+ * Prices per million tokens for a Bedrock model ID such as us.anthropic.claude-opus-4-6-v1.
  * @param {string} modelId
  * @param {Record<string, string | undefined>} [env]
  */

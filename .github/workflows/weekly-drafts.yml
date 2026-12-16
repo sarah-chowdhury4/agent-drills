@@ -7,8 +7,8 @@ name: Weekly drafts
 # Off until the repository has these settings (Settings > Secrets and variables > Actions > Variables):
 #   AWS_ROLE_ARN          an IAM role this workflow assumes through GitHub's OIDC token (see README)
 #   AMPLIFY_BACKEND_URL   the backend of the environment to write to
-#   BEDROCK_MODEL_ID      e.g. anthropic.claude-opus-5-5
-# Optional variables: BEDROCK_FALLBACK_MODEL_ID, GENERATE_MAX_DRAFTS, GENERATE_MAX_COST_USD, AWS_REGION.
+#   BEDROCK_MODEL_ID      e.g. us.anthropic.claude-opus-4-6-v1
+# Optional variables: GENERATE_MAX_DRAFTS, GENERATE_MAX_COST_USD, AWS_REGION.
 
 on:
   schedule:
@@ -36,7 +36,6 @@ jobs:
       AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
       AMPLIFY_BACKEND_URL: ${{ vars.AMPLIFY_BACKEND_URL }}
       BEDROCK_MODEL_ID: ${{ vars.BEDROCK_MODEL_ID }}
-      BEDROCK_FALLBACK_MODEL_ID: ${{ vars.BEDROCK_FALLBACK_MODEL_ID }}
       GENERATE_MAX_DRAFTS: ${{ inputs.max || vars.GENERATE_MAX_DRAFTS || '3' }}
       GENERATE_MAX_COST_USD: ${{ vars.GENERATE_MAX_COST_USD || '1' }}
     steps:

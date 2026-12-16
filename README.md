@@ -82,13 +82,14 @@ npm run generate -- --dry-run      # call Bedrock and print the drafts, save not
 
 The job sends Claude our one-line summary of an advisory (never the advisory's own text), asks for a drill in the format of `schemas/drill.schema.json`, and checks the reply: example.com addresses only, nothing that looks like a real key, no real package names, no working attack commands, a valid answer. A draft that fails gets one retry; a second failure is logged and never saved. Drafts wait at `/editor`, where an editor previews, edits, approves or rejects them. Each run logs its token counts and an estimated cost, and stops starting new drafts once it passes `GENERATE_MAX_COST_USD` (default $1).
 
-It needs AWS credentials that may call Bedrock (`bedrock-mantle:CreateInference`), access to the model in the Bedrock console, and the model ID in `.env`:
+It needs AWS credentials that may call Bedrock (`bedrock:InvokeModel`), access to the model in your AWS account, and the model's inference profile ID in `.env`:
 
 ```
-BEDROCK_MODEL_ID=anthropic.claude-opus-5-5
-BEDROCK_FALLBACK_MODEL_ID=anthropic.claude-opus-4-8   # optional: used if the first model declines
+BEDROCK_MODEL_ID=us.anthropic.claude-opus-4-6-v1
 AWS_REGION=us-east-1
 ```
+
+Bedrock grants access per model and per account, so check which Claude models yours can call (Bedrock console, Model catalog). The job calls Bedrock's `bedrock-runtime` endpoint, which serves Claude 4.5 and later.
 
 The workflow in `.github/workflows/weekly-drafts.yml` runs ingest and generate every Monday. It stays off until the repository has the variables it lists, including an IAM role it can assume through GitHub's OIDC token.
 

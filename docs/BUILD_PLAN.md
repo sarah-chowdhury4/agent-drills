@@ -265,7 +265,11 @@ assessment_responses(id PK, user_id, item_id, phase text check (phase in ('pre',
 - [ ] A consent screen for study participants (text supplied by the developer). No study data without consent.
 - [ ] Results page: pre vs post score, median time to spot, drills completed.
 - [ ] `npm run study-report` exports anonymised aggregates as CSV and Markdown: count, mean pre, mean post, median times.
-- [ ] **Acceptance:** with seeded fake users, the report numbers match a hand calculation.
+- [ ] **Study path, separate from public onboarding** ([GAME_DESIGN.md](GAME_DESIGN.md), 6D check 1): a study participant goes consent → role → pre-test → drills → post-test and plays no drill before the pre-test; public visitors keep guest drill first. Record each participant's role.
+- [ ] **Approve-or-block balance and decoys** (6D check 2): the drafting prompt asks for drills where "approve" is right (a safe, well-known package; a harmless command), and for decoy lines from difficulty 3 up; a check warns when fewer than a third of approved approve-or-block drills have "approve" as the answer.
+- [ ] **Content spread** (6D check 3): the editor queue shows approved drills per ATLAS technique and per answer; aim for 10–15 drills over at least 5 attack types before the study (content work, continues into M7).
+- [ ] **Events log** (6D check 4): a small `events` table (briefing viewed, debrief step, read more opened, rule copied, guest drill finished), written only with consent for study users; whatever isn't logged is dropped from GAME_DESIGN.md's target behaviours.
+- [ ] **Acceptance:** with seeded fake users, the report numbers match a hand calculation; a study user cannot open a drill before finishing the pre-test; the events table fills for a test session.
 
 ### M6: Reliability and production (target Dec 31; needs Q4) → tag `mvp`
 

@@ -91,7 +91,7 @@ AWS_REGION=us-east-1
 
 Bedrock grants access per model and per account, so check which Claude models yours can call (Bedrock console, Model catalog). The job calls Bedrock's `bedrock-runtime` endpoint, which serves Claude 4.5 and later.
 
-The workflow in `.github/workflows/weekly-drafts.yml` runs ingest and generate every Monday. It stays off until the repository has the variables it lists, including an IAM role it can assume through GitHub's OIDC token.
+The workflow in `.github/workflows/weekly-drafts.yml` runs ingest and generate every Monday. It stays off until the repository has the variables it lists, including an IAM role it can assume through GitHub's OIDC token. The role needs `bedrock:InvokeModel` on the model and `amplifygen3:Connect` on the backend branch it writes to. Its trust policy should allow only the `main` branch of your repository: check the subject format first with `gh api repos/OWNER/REPO/actions/oidc/customization/sub`, because repositories that use immutable subjects send `repo:OWNER@OWNER_ID/REPO@REPO_ID:ref:refs/heads/main` rather than `repo:OWNER/REPO:ref:refs/heads/main`, and a mismatch fails with "Not authorized to perform sts:AssumeRoleWithWebIdentity".
 
 ## How the Amplify skill was used
 

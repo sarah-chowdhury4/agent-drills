@@ -3,10 +3,13 @@
 //   tools   from data/tools.json
 //   drills  from data/drills/*.json, validated first; each is split into the row players read
 //           (drills) and the answer, replay and lesson only editors read (drill_solutions)
+//   assessment items  from data/assessments/set-a.json and set-b.json, validated first; the answer
+//           goes to a column players can't read (scored by submit_assessment_answer)
 import { readFileSync } from 'node:fs'
 import { serviceClient } from './lib/service-client.mjs'
 import { loadDrillFiles } from './lib/drill-files.mjs'
 import { splitDrill, validateDrill, validateDrillSet } from './lib/drill-rules.mjs'
+import { assessmentRow, validateAssessmentPair, validateAssessmentSet } from './lib/assessment-rules.mjs'
 
 function fail(what, error) {
   console.error(`Seeding ${what} failed: ${error.code ?? ''} ${error.message}`)
@@ -19,8 +22,15 @@ const problems = [
   ...files.flatMap(({ file, drill }) => validateDrill(drill).map((e) => `${file}: ${e}`)),
   ...validateDrillSet(files.map((f) => f.drill)),
 ]
+const setA = JSON.parse(readFileSync('data/assessments/set-a.json', 'utf8'))
+const setB = JSON.parse(readFileSync('data/assessments/set-b.json', 'utf8'))
+problems.push(
+  ...validateAssessmentSet(setA, 'A').map((e) => `set-a.json: ${e}`),
+  ...validateAssessmentSet(setB, 'B').map((e) => `set-b.json: ${e}`),
+  ...validateAssessmentPair(setA, setB),
+)
 if (problems.length) {
-  console.error('Drills are not valid; nothing was seeded. Run npm run validate-drills for details.')
+  console.error('Drills or assessments are not valid; nothing was seeded. Run npm run validate-drills for details.')
   for (const p of problems) console.error(`  ${p}`)
   process.exit(1)
 }
@@ -52,3 +62,8 @@ const publishResult = await backend
   .is('published_at', null)
 if (publishResult.error) fail('drill publish dates', publishResult.error)
 console.log(`drills: ${drillResult.data.length} upserted (${approved.length} approved)`)
+
+const items = [setA, setB].flatMap((set) => set.items.map((item) => assessmentRow(set, item)))
+const itemResult = await backend.from('assessment_items').upsert(items, { onConflict: 'slug' }).select('slug')
+if (itemResult.error) fail('assessment items', itemResult.error)
+console.log(`assessment items: ${itemResult.data.length} upserted`)

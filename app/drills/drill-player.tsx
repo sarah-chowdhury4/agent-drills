@@ -8,7 +8,7 @@ import { useSession } from "@/lib/use-session";
 import { BasedOn } from "./based-on";
 import { SceneRound } from "./scene-round";
 
-type Props = { slug: string } | { hero: true };
+type Props = { slug: string; onFinished?: () => void } | { hero: true };
 
 type Load =
   | { status: "loading" }
@@ -70,7 +70,7 @@ export function DrillPlayer(props: Props) {
   }
   return (
     <>
-      <SceneRound key={load.drill.id} drill={load.drill} auth={session.status} />
+      <SceneRound key={load.drill.id} drill={load.drill} auth={session.status} onFinished={"slug" in props ? props.onFinished : undefined} />
       {load.drill.news_topic && <BasedOn topic={load.drill.news_topic} className="mt-6 border-t border-zinc-200 pt-4 dark:border-zinc-800" />}
     </>
   );

@@ -61,7 +61,8 @@ type Phase =
   | { at: "debrief"; card: number; correct: boolean; recorded: boolean; solution: Solution }
   | { at: "done"; solution: Solution };
 
-export function SceneRound({ drill, auth }: { drill: Drill; auth: string }) {
+/** onFinished: the study path's "Continue" after the debrief, in place of the link to more drills. */
+export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: string; onFinished?: () => void }) {
   const s = drill.scenario;
   const scene = sceneFor(drill);
   const app = APP_FOR[scene.template];
@@ -350,9 +351,15 @@ export function SceneRound({ drill, auth }: { drill: Drill; auth: string }) {
 
       {phase.at === "done" && (
         <div className="flex flex-wrap items-center gap-3">
-          <Link href="/drills" className="rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900">
-            {signedIn ? "Next drill" : "See all drills"}
-          </Link>
+          {onFinished ? (
+            <button type="button" onClick={onFinished} className="rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900">
+              Continue
+            </button>
+          ) : (
+            <Link href="/drills" className="rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900">
+              {signedIn ? "Next drill" : "See all drills"}
+            </Link>
+          )}
           <button
             type="button"
             onClick={() => setPhase({ at: "debrief", card: 0, correct: true, recorded: false, solution: phase.solution })}

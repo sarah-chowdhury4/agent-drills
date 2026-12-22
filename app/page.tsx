@@ -21,6 +21,13 @@ export default function Home() {
           All drills
         </Link>
       </div>
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        Invited to the study?{" "}
+        <Link href="/study" className="underline underline-offset-4">
+          Start it here
+        </Link>{" "}
+        (about 12 minutes).
+      </p>
     </main>
   );
 }

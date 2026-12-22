@@ -173,6 +173,54 @@ describe.skipIf(!url)("row level security (local stack)", () => {
     expect((await editor.from("drill_solutions").select("drill_id").in("drill_id", drillIds)).data).toHaveLength(3);
   });
 
+  it("study: answers are scored on the server, in order, with no feedback until the end", async () => {
+    const study = (await signedIn("study")).client;
+    const items = await service.from("assessment_items").select("id, item_set, position, format, answer").order("position");
+    if (items.error || (items.data ?? []).length < 2) throw new Error("seed the assessment items first (npm run seed)");
+
+    // Nobody writes responses or reads scores directly.
+    const direct = await study.from("assessment_responses").insert({ item_id: items.data[0].id, phase: "pre", correct: true, time_ms: 1 });
+    expect(direct.error).not.toBeNull();
+    expect((await study.from("assessment_responses").select("correct")).error).not.toBeNull();
+    expect((await anon.rpc("start_study", { p_background: "builder" })).error).not.toBeNull();
+
+    // Answering before joining is refused; joining twice keeps the first set.
+    expect((await study.rpc("submit_assessment_answer", { p_item_id: items.data[0].id, p_answer: { choice: "block" }, p_time_ms: 1 })).error).not.toBeNull();
+    expect((await study.rpc("start_study", { p_background: "nobody" })).error).not.toBeNull();
+    const joined = await study.rpc("start_study", { p_background: "builder" });
+    expect(joined.error).toBeNull();
+    const first = (joined.data as { first_set: "A" | "B" }).first_set;
+    expect((await study.rpc("start_study", { p_background: "security" })).data).toMatchObject({ first_set: first, background: "builder" });
+
+    const pre = items.data.filter((i) => i.item_set === first);
+    const post = items.data.filter((i) => i.item_set !== first);
+    // The post-test stays closed until the pre-test is done; finishing too.
+    expect((await study.rpc("submit_assessment_answer", { p_item_id: post[0].id, p_answer: { choice: "block" }, p_time_ms: 1 })).error).not.toBeNull();
+    expect((await study.rpc("finish_study", {})).error).not.toBeNull();
+
+    // Pre-test: all right. Post-test: the first wrong, the rest right. A repeat answer isn't recorded.
+    for (const i of pre) {
+      const r = await study.rpc("submit_assessment_answer", { p_item_id: i.id, p_answer: i.answer, p_time_ms: 1000 });
+      expect(r.data).toEqual({ recorded: true, phase: "pre" });
+    }
+    expect((await study.rpc("submit_assessment_answer", { p_item_id: pre[0].id, p_answer: pre[0].answer, p_time_ms: 1 })).data).toMatchObject({ recorded: false });
+    expect((await study.rpc("study_results")).data).toBeNull();
+    for (const [n, i] of post.entries()) {
+      const answer = n === 0 ? { choice: "go_ahead" } : i.answer;
+      expect((await study.rpc("submit_assessment_answer", { p_item_id: i.id, p_answer: answer, p_time_ms: 2000 })).data).toEqual({ recorded: true, phase: "post" });
+    }
+
+    const done = await study.rpc("finish_study", { p_useful: 4, p_text: "  fine  " });
+    expect(done.error).toBeNull();
+    expect(done.data).toMatchObject({ pre_correct: pre.length, pre_total: pre.length, post_correct: post.length - 1, post_total: post.length, pre_median_ms: 1000 });
+    const session = await study.from("study_sessions").select("background, feedback_useful, feedback_text, finished_at").single();
+    expect(session.data).toMatchObject({ background: "builder", feedback_useful: 4, feedback_text: "fine" });
+    // Nothing more is accepted after finishing; other players can't see this session; editors can.
+    expect((await study.rpc("submit_assessment_answer", { p_item_id: post[0].id, p_answer: post[0].answer, p_time_ms: 1 })).error).not.toBeNull();
+    expect((await otherPlayer.from("study_sessions").select("user_id")).data).toEqual([]);
+    expect(((await editor.from("study_sessions").select("user_id")).data ?? []).length).toBeGreaterThan(0);
+  });
+
   it("a player can't write attempts directly, so a score can't be faked", async () => {
     const insert = await player.from("attempts").insert({ drill_id: ids.hero, correct: true, time_ms: 1 });
     expect(insert.error).not.toBeNull();

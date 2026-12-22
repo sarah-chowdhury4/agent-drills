@@ -1,9 +1,11 @@
-// Generate: drafts drills from new source items with Claude on Amazon Bedrock and saves the ones
-// that pass every check as status "draft" for an editor to review at /editor.
+// Generate: drafts drills with Claude on Amazon Bedrock, first from this month's news stories
+// (npm run news), then from new advisories (npm run ingest), and saves the ones that pass every
+// check as status "draft" for an editor to review at /editor.
 //
 // Usage: npm run generate [-- options]
 //   --max N        draft from at most N items this run (default GENERATE_MAX_DRAFTS, else 3; at most 10)
-//   --item ID      draft from this source item only
+//   --item ID      draft from this source item (advisory) only
+//   --from WHAT    news, advisories or both (default both; news stories first)
 //   --dry-run      call the model and print the drafts, write nothing (still costs tokens)
 //   --fake-model   use a canned reply instead of Bedrock: no cost, for trying the pipeline locally
 //
@@ -19,16 +21,22 @@ import { loadDrillFiles } from '../../scripts/lib/drill-files.mjs'
 import { splitDrill } from '../../scripts/lib/drill-rules.mjs'
 import { serviceClient } from '../../scripts/lib/service-client.mjs'
 import { addUsage, costUsd, pricesFor } from './cost.mjs'
-import { draftFromItem, MAX_TRIES, nextAnswer } from './draft.mjs'
+import { draftFromItem, draftFromStory, MAX_TRIES, nextAnswer } from './draft.mjs'
+import { fetchJina, parseJinaArticle } from '../news/fetch.mjs'
+import { pickStories } from './stories.mjs'
 
 const { values: opts } = parseArgs({
   options: {
     max: { type: 'string' },
     item: { type: 'string' },
+    from: { type: 'string', default: 'both' },
     'dry-run': { type: 'boolean', default: false },
     'fake-model': { type: 'boolean', default: false },
   },
 })
+if (!['news', 'advisories', 'both'].includes(opts.from)) throw new Error(`--from must be news, advisories or both`)
+const useNews = !opts.item && opts.from !== 'advisories'
+const useAdvisories = opts.from !== 'news'
 const dryRun = opts['dry-run']
 const fake = opts['fake-model']
 const max = Math.min(10, Math.max(1, Number(opts.max ?? process.env.GENERATE_MAX_DRAFTS ?? 3) || 3))
@@ -64,21 +72,36 @@ const examples = {
 }
 const slugs = new Set((await must(db.from('drills').select('slug'), 'reading drill slugs')).map((d) => d.slug))
 
-// How many approve-or-block drills (drafts and approved) have each answer, to keep them balanced.
+// Drills so far (drafts and approved): approve-or-block answers, to keep them balanced, and attack
+// types, so news stories fill the thinnest ones first.
 const answers = { approve: 0, block: 0 }
-for (const r of await must(
-  db.from('drills').select('status, drill_solutions(solution)').eq('format', 'approve_block').neq('status', 'rejected'),
-  'reading approve-or-block answers',
-)) {
-  const sol = Array.isArray(r.drill_solutions) ? r.drill_solutions[0] : r.drill_solutions
-  const correct = sol?.solution?.approve_block?.correct
-  if (correct === 'approve' || correct === 'block') answers[correct]++
+const attackCounts = {}
+for (const r of await must(db.from('drills').select('format, drill_solutions(solution)').neq('status', 'rejected'), 'reading drills so far')) {
+  const sol = (Array.isArray(r.drill_solutions) ? r.drill_solutions[0] : r.drill_solutions)?.solution
+  const correct = sol?.approve_block?.correct
+  if (r.format === 'approve_block' && (correct === 'approve' || correct === 'block')) answers[correct]++
+  if (sol?.attack) attackCounts[sol.attack] = (attackCounts[sol.attack] ?? 0) + 1
+}
+
+// News stories from the last two weeks that have no drill yet and haven't failed too often.
+let stories = []
+if (useNews) {
+  const since = new Date(Date.now() - 14 * 24 * 3600 * 1000).toISOString()
+  const news = await must(
+    db.from('news_items').select('url, source, title, sort_at, summary, attack, topic').eq('status', 'relevant').gte('sort_at', since).order('sort_at', { ascending: false }),
+    'reading news stories',
+  )
+  const drafted = new Set((await must(db.from('drills').select('news_topic').not('news_topic', 'is', null), 'reading drafted stories')).map((d) => d.news_topic))
+  const attempts = new Map((await must(db.from('news_topics').select('topic, draft_attempts'), 'reading story attempts')).map((t) => [t.topic, t.draft_attempts]))
+  stories = pickStories(news, { drafted, attempts, attackCounts, max, maxTries: MAX_TRIES })
 }
 
 // Items not drafted yet and not given up on; agent-tool malware and items with ATLAS
 // suggestions first, then the newest.
-let items
-if (opts.item) {
+let items = []
+if (!useAdvisories) {
+  // news only
+} else if (opts.item) {
   items = await must(db.from('source_items').select('*').eq('id', Number(opts.item)), 'reading the source item')
   if (!items.length) {
     console.error(`generate: no source item ${opts.item}`)
@@ -90,12 +113,14 @@ if (opts.item) {
     'reading source items',
   )
   const rank = (i) => (i.atlas_suggested?.length ? 2 : 0) + (i.kind === 'malware' ? 1 : 0)
-  items = items.sort((a, b) => rank(b) - rank(a)).slice(0, max)
+  items = items.sort((a, b) => rank(b) - rank(a)).slice(0, Math.max(0, max - stories.length))
 }
-if (!items.length) {
-  console.log('generate: no new source items to draft from. Run `npm run ingest` to fetch more.')
+if (!items.length && !stories.length) {
+  console.log('generate: nothing new to draft from. Run `npm run news` and `npm run ingest` to fetch more.')
   process.exit(0)
 }
+// News stories first, then advisories, within one limit and one cost cap.
+const work = [...stories.map((story) => ({ story })), ...items.map((item) => ({ item }))]
 
 const callModel = fake
   ? fakeModel()
@@ -114,8 +139,8 @@ const counts = { tried: 0, drafted: 0, rejected: 0, failed: 0 }
 const notes = []
 let stoppedForCost = false
 
-console.log(`generate: model ${modelId}, up to ${items.length} item(s)${dryRun ? ', dry run' : ''}`)
-for (const item of items) {
+console.log(`generate: model ${modelId}, ${stories.length} news stor${stories.length === 1 ? 'y' : 'ies'} and ${items.length} advisor${items.length === 1 ? 'y' : 'ies'}${dryRun ? ', dry run' : ''}`)
+for (const { story, item } of work) {
   if (costUsd(totals, prices) >= maxCost) {
     stoppedForCost = true
     notes.push(`stopped: estimated cost reached the $${maxCost} limit`)
@@ -123,9 +148,22 @@ for (const item of items) {
   }
   counts.tried++
   const answer = nextAnswer(answers)
-  const result = await draftFromItem({ item, callModel, ctx: { techniques, tools, examples, slugs }, answer })
+  const ctx = { techniques, tools, examples, slugs }
+  let result
+  if (story) {
+    // The opening of the first report, so the model understands the attack; never stored.
+    let excerpt = ''
+    try {
+      excerpt = parseJinaArticle(await fetchJina(story.reports[0].url), 2500).text
+    } catch (e) {
+      notes.push(`story ${story.topic}: could not read the report (${e.message}); drafted from the summary`)
+    }
+    result = await draftFromStory({ story, excerpt, callModel, ctx, answer })
+  } else {
+    result = await draftFromItem({ item, callModel, ctx, answer })
+  }
   for (const t of result.tries) if (t.usage) addUsage(totals, t.usage)
-  const label = `item ${item.id} (${item.source} ${item.source_id})`
+  const label = story ? `story ${story.topic}` : `item ${item.id} (${item.source} ${item.source_id})`
 
   if (!result.ok) {
     const last = result.tries.at(-1)?.problems ?? []
@@ -136,7 +174,7 @@ for (const item of items) {
     notes.push(`${label}: ${last[0] ?? 'unknown problem'}`)
     // Only a draft that failed the checks counts against the item; a Bedrock outage or denied
     // access says nothing about the item, so it is tried again next run.
-    if (!dryRun && !modelFailed) await must(db.from('source_items').update({ draft_attempts: (item.draft_attempts ?? 0) + 1 }).eq('id', item.id), 'updating the source item')
+    if (!dryRun && !modelFailed) await countAttempt({ story, item })
     continue
   }
 
@@ -149,9 +187,10 @@ for (const item of items) {
     continue
   }
   try {
-    const saved = await must(db.from('drills').insert({ ...row, source_item_id: item.id }).select('id').single(), 'saving the drill')
+    const origin = story ? { news_topic: story.topic } : { source_item_id: item.id }
+    const saved = await must(db.from('drills').insert({ ...row, ...origin }).select('id').single(), 'saving the drill')
     await must(db.from('drill_solutions').insert({ drill_id: saved.id, solution }), 'saving the solution')
-    await must(db.from('source_items').update({ status: 'drafted', draft_attempts: (item.draft_attempts ?? 0) + 1 }).eq('id', item.id), 'updating the source item')
+    await countAttempt({ story, item, drafted: true })
     counts.drafted++
     if (solution.approve_block) answers[solution.approve_block.correct]++
     const answerNote = solution.approve_block ? `, answer ${solution.approve_block.correct}` : ''
@@ -178,6 +217,20 @@ if (runId) {
 }
 if (!ok) process.exitCode = 1
 
+/** Records a drafting try against the story or advisory it was for. */
+async function countAttempt({ story, item, drafted = false }) {
+  if (story) {
+    const prev = await must(db.from('news_topics').select('draft_attempts').eq('topic', story.topic).maybeSingle(), 'reading the story')
+    await must(
+      db.from('news_topics').upsert({ topic: story.topic, draft_attempts: (prev?.draft_attempts ?? 0) + 1, last_attempt_at: new Date().toISOString() }),
+      'updating the story',
+    )
+  } else {
+    const fields = { draft_attempts: (item.draft_attempts ?? 0) + 1, ...(drafted ? { status: 'drafted' } : {}) }
+    await must(db.from('source_items').update(fields).eq('id', item.id), 'updating the source item')
+  }
+}
+
 /** A canned, valid reply built from an approved example: exercises everything except Bedrock. */
 function fakeModel() {
   let n = 0
@@ -191,6 +244,8 @@ function fakeModel() {
     if (format === 'approve_block' && text.includes('The correct answer for this drill is "approve"')) {
       reply.scenario.approve_block.correct = 'approve'
     }
+    const attack = text.match(/The drill teaches `([a-z-]+)`/)?.[1]
+    if (attack) reply.scenario.attack = attack
     return { text: JSON.stringify(reply), stopReason: 'end_turn', usage: { input_tokens: 0, output_tokens: 0 }, model: 'fake-model' }
   }
 }

@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { backend } from "@/lib/backend";
 import { DRILL_COLUMNS, type Drill } from "@/lib/drills";
 import { useSession } from "@/lib/use-session";
+import { BasedOn } from "./based-on";
 import { SceneRound } from "./scene-round";
 
 type Props = { slug: string } | { hero: true };
@@ -67,5 +68,10 @@ export function DrillPlayer(props: Props) {
       </div>
     );
   }
-  return <SceneRound key={load.drill.id} drill={load.drill} auth={session.status} />;
+  return (
+    <>
+      <SceneRound key={load.drill.id} drill={load.drill} auth={session.status} />
+      {load.drill.news_topic && <BasedOn topic={load.drill.news_topic} className="mt-6 border-t border-zinc-200 pt-4 dark:border-zinc-800" />}
+    </>
+  );
 }

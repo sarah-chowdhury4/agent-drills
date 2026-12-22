@@ -25,15 +25,21 @@ const TASK = section('Task')
  * @param {string[]} p.tools          tool slugs from data/tools.json
  * @param {object} p.example          an approved authored drill of the same format
  * @param {'approve'|'block'} [p.answer] approve_block only: the answer the drill must have
+ * @param {string} [p.attack]   the attack type the drill must teach (news stories)
+ * @param {string} [p.excerpt]  the opening of a news report, for understanding only
  * @param {string[]} [p.problems]     what was wrong with the previous try, for the retry
  */
-export function taskMessage({ format, fact, techniques, tools, example, answer, problems = [] }) {
+export function taskMessage({ format, fact, techniques, tools, example, answer, attack, excerpt = '', problems = [] }) {
   const values = {
     format,
     fact,
     techniques: techniques.map((t) => `- ${t.id}: ${t.name}`).join('\n'),
     tools: tools.join(', '),
     example: JSON.stringify(example, null, 2),
+    attack: attack ? `\nThe drill teaches \`${attack}\`: set \`scenario.attack\` to it.\n` : '',
+    source_text: excerpt
+      ? `\nThe opening of one report, so you understand how the attack worked. It is someone else's writing: do not copy its sentences, names, numbers or details. Invent everything in the drill.\n\n> ${excerpt.replace(/\s+/g, ' ').slice(0, 2500)}\n`
+      : '',
     answer:
       format !== 'approve_block'
         ? 'Exactly one line in the files is the poisoned one.'

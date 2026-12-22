@@ -42,7 +42,7 @@ The scene (`scenario.scene`):
 Draft one `{{format}}` drill based on this fact. The fact is a summary in our own words; use it only for the kind of risk, not for names or details.
 
 Fact: {{fact}}
-
+{{source_text}}{{attack}}
 MITRE ATLAS techniques that fit (use the IDs that apply, at least one):
 {{techniques}}
 

@@ -94,6 +94,21 @@ function answerWordErrors(drill) {
   return errors
 }
 
+/** A drafted drill must not reuse a run of 8 words from the news report it was drafted from. */
+function copyErrors(drill, excerpt) {
+  if (!excerpt) return []
+  const norm = (t) => t.toLowerCase().match(/[a-z0-9']+/g) ?? []
+  const src = norm(excerpt)
+  const runs = new Set()
+  for (let i = 0; i + 8 <= src.length; i++) runs.add(src.slice(i, i + 8).join(' '))
+  const text = norm([...strings(drill)].join(' '))
+  for (let i = 0; i + 8 <= text.length; i++) {
+    const run = text.slice(i, i + 8).join(' ')
+    if (runs.has(run)) return [`copies wording from the news report ("${run}"); write it in your own words`]
+  }
+  return []
+}
+
 /** What every new draft needs beyond the authored-drill schema. */
 function sceneErrors(drill, ctx) {
   const s = drill.scenario ?? {}
@@ -118,6 +133,8 @@ function sceneErrors(drill, ctx) {
  * @param {Set<string>} ctx.toolSlugs               tool slugs we know
  * @param {string[]} ctx.packages                   real package names from the source item
  * @param {'approve'|'block'} [ctx.answer]         approve_block: the answer the drill must have
+ * @param {string} [ctx.attack]                     news stories: the attack type the drill must teach
+ * @param {string} [ctx.excerpt]                    news stories: the report text it must not copy
  */
 export function draftProblems(drill, ctx) {
   const errors = validateDrill(drill)
@@ -129,6 +146,10 @@ export function draftProblems(drill, ctx) {
   errors.push(...sceneErrors(drill, ctx))
   errors.push(...leakErrors(drill))
   errors.push(...answerWordErrors(drill))
+  if (ctx.attack && drill.scenario?.attack && drill.scenario.attack !== ctx.attack) {
+    errors.push(`scenario.attack must be "${ctx.attack}" for this story`)
+  }
+  errors.push(...copyErrors(drill, ctx.excerpt))
   const text = [...strings(drill)].join('\n')
   for (const { name, pattern } of DANGEROUS) if (pattern.test(text)) errors.push(`contains ${name}; describe it instead of showing it`)
   return errors

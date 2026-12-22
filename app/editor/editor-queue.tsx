@@ -7,6 +7,7 @@ import { backend } from "@/lib/backend";
 import type { DrillFile, PublicScenario, Scene, Solution } from "@/lib/drills";
 import { useSession } from "@/lib/use-session";
 import { joinDrill, splitDrill, validateDrill } from "@/scripts/lib/drill-rules.mjs";
+import { BasedOn } from "../drills/based-on";
 import { FileViewer } from "../drills/file-viewer";
 
 type DraftRow = {
@@ -21,6 +22,7 @@ type DraftRow = {
   atlas_ids: string[];
   scenario: PublicScenario;
   source_item_id: number | null;
+  news_topic: string | null;
   created_at: string;
 };
 type Source = { id: number; source: string; source_id: string; url: string; summary: string };
@@ -29,7 +31,7 @@ type Draft = { row: DraftRow; solution: Solution; source: Source | null };
 
 type Load = { status: "loading" } | { status: "ready"; drafts: Draft[]; runs: Run[]; spread: Spread } | { status: "error"; message: string };
 
-const DRAFT_COLUMNS = "id, slug, format, title, difficulty, is_hero, status, tool_slugs, atlas_ids, scenario, source_item_id, created_at";
+const DRAFT_COLUMNS = "id, slug, format, title, difficulty, is_hero, status, tool_slugs, atlas_ids, scenario, source_item_id, news_topic, created_at";
 
 /** Drafts made by jobs/generate, for an editor to preview, edit, approve or reject. RLS lets only editors read them. */
 export function EditorQueue() {
@@ -244,6 +246,7 @@ function DraftReview({ draft, onDone }: { draft: Draft; onDone: () => Promise<vo
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           <code>{authored.slug}</code> · difficulty {authored.difficulty} · {authored.atlas_ids.join(", ")} · {authored.tool_slugs.join(", ")}
         </p>
+        {draft.row.news_topic && <BasedOn topic={draft.row.news_topic} />}
         {draft.source && (
           <p className="text-sm">
             From: {draft.source.summary}{" "}

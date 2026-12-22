@@ -28,10 +28,12 @@ export type Drill = {
   difficulty: number;
   is_hero: boolean;
   scenario: PublicScenario;
+  /** The news story it was drafted from, if any (news_items.topic). */
+  news_topic: string | null;
 };
 
-/** Columns a guest may read too (see the drill_solutions migration). */
-export const DRILL_COLUMNS = "id, slug, format, title, difficulty, is_hero, scenario";
+/** Columns a guest may read too (see the drill_solutions and drills_from_news_topics migrations). */
+export const DRILL_COLUMNS = "id, slug, format, title, difficulty, is_hero, scenario, news_topic";
 
 export type ReplayStep = { actor: "agent" | "attacker" | "outcome"; action: string };
 

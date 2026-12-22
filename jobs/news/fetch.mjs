@@ -103,7 +103,7 @@ export function parseJinaListing(markdown, pattern) {
 }
 
 /** Title, date and opening text of an article r.jina.ai fetched. */
-export function parseJinaArticle(markdown) {
+export function parseJinaArticle(markdown, maxChars = 1500) {
   const title = markdown.match(/^Title:\s*(.+)$/m)?.[1]?.trim() ?? ''
   const published = parseDate(markdown.match(/^Published Time:\s*(.+)$/m)?.[1])
   const body = markdown.split(/^Markdown Content:\s*$/m)[1] ?? ''
@@ -112,6 +112,6 @@ export function parseJinaArticle(markdown) {
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
     .replace(/\s+/g, ' ')
     .trim()
-    .slice(0, 1500)
+    .slice(0, maxChars)
   return { title, published, text }
 }

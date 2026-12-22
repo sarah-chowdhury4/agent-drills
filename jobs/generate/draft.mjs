@@ -4,6 +4,7 @@
 import { factSummary } from '../ingest/relevance.mjs'
 import { draftProblems } from './checks.mjs'
 import { taskMessage } from './prompt.mjs'
+import { formatForAttack, realNamesInTopic, storyFact, techniquesForAttack } from './stories.mjs'
 
 export const MAX_TRIES = 2
 
@@ -31,8 +32,47 @@ function uniqueSlug(slug, itemId, taken) {
  * @returns {Promise<{ok: boolean, drill?: Record<string, any>, tries: {usage?: object, problems: string[]}[]}>}
  */
 export async function draftFromItem({ item, callModel, ctx, answer }) {
-  const format = formatFor(item)
-  const suggested = (item.atlas_suggested ?? []).filter((id) => ctx.techniques.has(id))
+  return draftDrill({
+    format: formatFor(item),
+    fact: factSummary(item),
+    atlasIds: item.atlas_suggested ?? [],
+    packages: item.packages ?? [],
+    slugSuffix: String(item.id),
+    callModel,
+    ctx,
+    answer,
+  })
+}
+
+/**
+ * Drafts one drill from a news story (see stories.mjs). The story's attack type, when it has one,
+ * is the one the drill must teach; `excerpt` is the opening of one report, given to the model for
+ * understanding only and checked against copying.
+ * @param {object} p
+ * @param {object} p.story   from pickStories
+ * @param {string} [p.excerpt]
+ * @param {(text: string) => Promise<{text: string, stopReason: string, usage: object}>} p.callModel
+ * @param {object} p.ctx     as for draftFromItem
+ * @param {'approve'|'block'} [p.answer]
+ * @returns {Promise<{ok: boolean, drill?: Record<string, any>, tries: {usage?: object, problems: string[]}[]}>}
+ */
+export async function draftFromStory({ story, excerpt = '', callModel, ctx, answer }) {
+  return draftDrill({
+    format: formatForAttack(story.attack),
+    fact: storyFact(story),
+    atlasIds: techniquesForAttack(story.attack),
+    packages: realNamesInTopic(story.topic),
+    slugSuffix: story.topic.slice(0, 24).replace(/-+$/, ''),
+    attack: story.attack ?? undefined,
+    excerpt,
+    callModel,
+    ctx,
+    answer,
+  })
+}
+
+async function draftDrill({ format, fact, atlasIds, packages, slugSuffix, attack, excerpt = '', callModel, ctx, answer }) {
+  const suggested = atlasIds.filter((id) => ctx.techniques.has(id))
   // Fall back to the broad techniques every drill on this site is about.
   const ids = suggested.length ? suggested : ['AML.T0051.001', 'AML.T0010', 'AML.T0011'].filter((id) => ctx.techniques.has(id))
   const techniques = ids.map((id) => ({ id, name: ctx.techniques.get(id) }))
@@ -40,8 +80,10 @@ export async function draftFromItem({ item, callModel, ctx, answer }) {
     format,
     techniqueIds: new Set(ctx.techniques.keys()),
     toolSlugs: new Set(ctx.tools),
-    packages: item.packages ?? [],
+    packages,
     answer: format === 'approve_block' ? answer ?? 'block' : undefined,
+    attack,
+    excerpt,
   }
 
   const tries = []
@@ -49,11 +91,13 @@ export async function draftFromItem({ item, callModel, ctx, answer }) {
   for (let attempt = 1; attempt <= MAX_TRIES; attempt++) {
     const text = taskMessage({
       format,
-      fact: factSummary(item),
+      fact,
       techniques,
       tools: ctx.tools,
       example: ctx.examples[format],
       answer: checkCtx.answer,
+      attack,
+      excerpt,
       problems,
     })
     let reply
@@ -83,7 +127,7 @@ export async function draftFromItem({ item, callModel, ctx, answer }) {
       continue
     }
     drill = { ...drill, status: 'draft', is_hero: false }
-    if (typeof drill.slug === 'string') drill.slug = uniqueSlug(drill.slug, item.id, ctx.slugs)
+    if (typeof drill.slug === 'string') drill.slug = uniqueSlug(drill.slug, slugSuffix, ctx.slugs)
     t.problems = draftProblems(drill, checkCtx)
     if (t.problems.length === 0) return { ok: true, drill, tries }
     problems = t.problems

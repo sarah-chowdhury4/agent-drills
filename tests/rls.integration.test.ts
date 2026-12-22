@@ -257,6 +257,9 @@ describe.skipIf(!url)("row level security (local stack)", () => {
       }
       expect((await anon.from("news_items").select("status")).error).not.toBeNull(); // guests can't read status
       expect((await editor.from("news_items").select("title").like("url", like)).data).toHaveLength(3);
+      // Which story a drill came from is public, like the drill itself.
+      expect((await anon.from("drills").select("news_topic").eq("id", ids.hero)).error).toBeNull();
+      expect((await player.from("news_topics").select("topic")).data ?? []).toEqual([]);
     } finally {
       await service.from("news_items").delete().like("url", `https://news.example.com/${tag}-%`);
     }

@@ -1,11 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { ATTACKS } from "@/lib/attacks.mjs";
 import { backend } from "@/lib/backend";
 import { NEWS_COLUMNS, ago, groupNews, type NewsItem, type NewsStory } from "@/lib/news";
 
-type Load = { status: "loading" } | { status: "ready"; stories: NewsStory[]; now: Date } | { status: "error" };
+type Practice = { slug: string; title: string };
+type Load = { status: "loading" } | { status: "ready"; stories: NewsStory[]; drills: Map<string, Practice>; now: Date } | { status: "error" };
 
 /** "This week's biggest threats": incidents from the daily news job, grouped across sources. */
 export function ThreatFeed() {
@@ -26,7 +28,18 @@ export function ThreatFeed() {
           .order("sort_at", { ascending: false })
           .limit(300);
         if (res.error) throw res.error;
-        if (!cancelled) setLoad({ status: "ready", stories: groupNews(res.data as NewsItem[], { now }), now });
+        const stories = groupNews(res.data as NewsItem[], { now });
+        // Drills drafted from these stories that this visitor may play (RLS: approved ones).
+        const drills = new Map<string, Practice>();
+        if (stories.length) {
+          const d = await backend()
+            .from("drills")
+            .select("slug, title, news_topic")
+            .in("news_topic", stories.map((st) => st.key))
+            .not("published_at", "is", null);
+          for (const row of (d.data ?? []) as (Practice & { news_topic: string })[]) drills.set(row.news_topic, row);
+        }
+        if (!cancelled) setLoad({ status: "ready", stories, drills, now });
       } catch {
         if (!cancelled) setLoad({ status: "error" });
       }
@@ -55,14 +68,14 @@ export function ThreatFeed() {
       </p>
       <ol className="space-y-3">
         {load.stories.map((story) => (
-          <Story key={story.key} story={story} now={load.now} />
+          <Story key={story.key} story={story} practice={load.drills.get(story.key)} now={load.now} />
         ))}
       </ol>
     </section>
   );
 }
 
-function Story({ story, now }: { story: NewsStory; now: Date }) {
+function Story({ story, practice, now }: { story: NewsStory; practice?: Practice; now: Date }) {
   const attack = story.attack ? ATTACKS[story.attack as keyof typeof ATTACKS] : undefined;
   return (
     <li className="rounded-lg border border-zinc-300 p-4 dark:border-zinc-700">
@@ -88,6 +101,11 @@ function Story({ story, now }: { story: NewsStory; now: Date }) {
           </span>
         ))}
       </p>
+      {practice && (
+        <Link href={`/drills/${practice.slug}`} className="mt-3 inline-block rounded-md bg-zinc-900 px-3 py-1.5 text-sm text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900">
+          Practise this: {practice.title} →
+        </Link>
+      )}
     </li>
   );
 }

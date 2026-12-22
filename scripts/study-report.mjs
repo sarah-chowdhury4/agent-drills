@@ -48,7 +48,16 @@ const attempts = (
   .filter((a) => ids.has(a.user_id) && a.created_at >= consented.get(a.user_id))
   .map((a) => ({ ...a, drill_slug: slugById.get(a.drill_id) }))
 
-const s = studyStats({ sessions, responses, items, attempts })
+const events = (
+  await must(
+    db.from('drill_events').select('user_id, drill_id, kind, created_at').in('drill_id', drills.map((d) => d.id)),
+    'reading drill events',
+  )
+)
+  .filter((e) => ids.has(e.user_id) && e.created_at >= consented.get(e.user_id))
+  .map((e) => ({ ...e, drill_slug: slugById.get(e.drill_id) }))
+
+const s = studyStats({ sessions, responses, items, attempts, events })
 const num = (x, d = 1) => (x == null ? '–' : Number(x).toFixed(d))
 const pct = (x) => (x == null ? '–' : `${Math.round(x * 100)}%`)
 const secs = (ms) => (ms == null ? '–' : `${(ms / 1000).toFixed(1)} s`)
@@ -87,9 +96,9 @@ const lines = [
   '',
   '## Study drills (first answer only)',
   '',
-  '| Drill | Players | Right first time | Checked before acting |',
-  '|---|---|---|---|',
-  ...s.drills.map((d) => `| ${d.slug} | ${d.n} | ${d.firstRight} | ${d.checkedFirst} |`),
+  '| Drill | Players | Right first time | Checked before acting | Rewound | Saw a hint | Read the debrief |',
+  '|---|---|---|---|---|---|---|',
+  ...s.drills.map((d) => `| ${d.slug} | ${d.n} | ${d.firstRight} | ${d.checkedFirst} | ${d.rewound} | ${d.sawHint} | ${d.readDebrief} |`),
   '',
   '## Feedback',
   '',

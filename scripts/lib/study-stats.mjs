@@ -32,8 +32,10 @@ export function signTestP(improved, worse) {
  * @param {{id: number, item_set: string, position: number, skill: string}[]} rows.items
  * @param {{user_id: string, drill_slug: string, correct: boolean, try_number: number, checked_first: boolean|null, created_at: string}[]} rows.attempts
  *   attempts on the study drills, made after the participant joined
+ * @param {{user_id: string, drill_slug: string, kind: string}[]} [rows.events]
+ *   drill_events on the study drills, made after the participant joined
  */
-export function studyStats({ sessions, responses, items, attempts }) {
+export function studyStats({ sessions, responses, items, attempts, events = [] }) {
   const finished = sessions.filter((s) => s.finished_at)
   const itemById = new Map(items.map((i) => [i.id, i]))
   const people = finished.map((s) => {
@@ -77,7 +79,11 @@ export function studyStats({ sessions, responses, items, attempts }) {
   const drillSlugs = [...new Set(attempts.map((a) => a.drill_slug))].sort()
   const drills = drillSlugs.map((slug) => {
     const firsts = [...firstAnswers.values()].filter((a) => a.drill_slug === slug)
+    const players = (kind) => new Set(events.filter((e) => e.drill_slug === slug && e.kind === kind).map((e) => e.user_id)).size
     return {
+      rewound: players('rewound'),
+      sawHint: players('hint_shown'),
+      readDebrief: players('debrief_finished'),
       slug,
       n: firsts.length,
       firstRight: firsts.filter((a) => a.correct).length,

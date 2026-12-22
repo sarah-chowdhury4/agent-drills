@@ -221,6 +221,20 @@ describe.skipIf(!url)("row level security (local stack)", () => {
     expect(((await editor.from("study_sessions").select("user_id")).data ?? []).length).toBeGreaterThan(0);
   });
 
+  it("drill events: a player logs their own, for drills they can see, and reads only their own", async () => {
+    expect((await player.from("drill_events").insert({ drill_id: ids.hero, kind: "opened" })).error).toBeNull();
+    expect((await player.from("drill_events").insert({ drill_id: ids.hero, kind: "file_viewed", detail: { file: "a.md" } })).error).toBeNull();
+    // Unknown kinds, oversized details, someone else's id and drafts are refused; guests write nothing.
+    expect((await player.from("drill_events").insert({ drill_id: ids.hero, kind: "scored" })).error).not.toBeNull();
+    expect((await player.from("drill_events").insert({ drill_id: ids.hero, kind: "opened", detail: { x: "y".repeat(400) } })).error).not.toBeNull();
+    expect((await player.from("drill_events").insert({ drill_id: ids.hero, kind: "opened", user_id: "someone-else" })).error).not.toBeNull();
+    expect((await player.from("drill_events").insert({ drill_id: ids.draft, kind: "opened" })).error).not.toBeNull();
+    expect((await anon.from("drill_events").insert({ drill_id: ids.hero, kind: "opened" })).error).not.toBeNull();
+    expect((await player.from("drill_events").select("kind").eq("drill_id", ids.hero)).data).toHaveLength(2);
+    expect((await otherPlayer.from("drill_events").select("kind").eq("drill_id", ids.hero)).data).toEqual([]);
+    expect((await player.from("drill_events").update({ kind: "checked" }).eq("drill_id", ids.hero).select()).data ?? []).toEqual([]);
+  });
+
   it("a player can't write attempts directly, so a score can't be faked", async () => {
     const insert = await player.from("attempts").insert({ drill_id: ids.hero, correct: true, time_ms: 1 });
     expect(insert.error).not.toBeNull();

@@ -34,13 +34,18 @@ describe("study report numbers", () => {
       { user_id: "u1", drill_slug: "d", correct: true, try_number: 2, checked_first: true, created_at: "2027-01-01T00:02:00Z" },
       { user_id: "u2", drill_slug: "d", correct: true, try_number: 1, checked_first: false, created_at: "2027-01-01T00:01:00Z" },
     ];
-    const s = studyStats({ sessions, responses, items, attempts });
+    const events = [
+      { user_id: "u1", drill_slug: "d", kind: "rewound" },
+      { user_id: "u1", drill_slug: "d", kind: "rewound" },
+      { user_id: "u2", drill_slug: "d", kind: "debrief_finished" },
+    ];
+    const s = studyStats({ sessions, responses, items, attempts, events });
     expect(s).toMatchObject({ joined: 3, finished: 2, preMean: 1.5, postMean: 1.5, improved: 1, worse: 1, same: 0 });
     expect(s.byPosition).toEqual([
       { position: 1, skill: "s1", pre: 0.5, post: 1 },
       { position: 2, skill: "s2", pre: 1, post: 0.5 },
     ]);
-    expect(s.drills).toEqual([{ slug: "d", n: 2, firstRight: 1, checkedFirst: 1 }]);
+    expect(s.drills).toEqual([{ slug: "d", n: 2, firstRight: 1, checkedFirst: 1, rewound: 1, sawHint: 0, readDebrief: 1 }]);
     expect(s.byOrder.map((g) => [g.value, g.n])).toEqual([["A", 1], ["B", 1]]);
     expect(s.usefulMean).toBe(4);
   });

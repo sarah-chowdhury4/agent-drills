@@ -244,6 +244,19 @@ describe.skipIf(!url)("row level security (local stack)", () => {
     expect((await editor.rpc("drill_reading", { p_drill_id: ids.draft })).data).toMatchObject(shape);
   });
 
+  it("tool picks are private to each player", async () => {
+    const tools = (await anon.from("tools").select("id").limit(2)).data ?? [];
+    expect(tools.length).toBe(2);
+    expect((await player.from("user_tools").insert(tools.map((t) => ({ tool_id: t.id })))).error).toBeNull();
+    expect((await player.from("user_tools").select("tool_id")).data).toHaveLength(2);
+    expect((await player.from("user_tools").select("tools(slug)")).data?.[0]).toMatchObject({ tools: { slug: expect.any(String) } });
+    expect((await otherPlayer.from("user_tools").select("tool_id")).data).toEqual([]);
+    expect((await anon.from("user_tools").select("tool_id")).error).not.toBeNull();
+    expect((await otherPlayer.from("user_tools").insert({ tool_id: tools[0].id, user_id: "someone-else" })).error).not.toBeNull();
+    expect((await player.from("user_tools").delete().eq("tool_id", tools[0].id)).error).toBeNull();
+    expect((await player.from("user_tools").select("tool_id")).data).toHaveLength(1);
+  });
+
   it("a player can't write attempts directly, so a score can't be faked", async () => {
     const insert = await player.from("attempts").insert({ drill_id: ids.hero, correct: true, time_ms: 1 });
     expect(insert.error).not.toBeNull();

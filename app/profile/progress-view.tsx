@@ -65,6 +65,9 @@ export function ProgressView() {
       <header className="space-y-2">
         <h1 className="text-2xl font-semibold">Your progress</h1>
         <p className="text-lg">{monthLine(p.month)}</p>
+        <p className="text-sm">
+          <Link href="/tools" className="underline underline-offset-4">Your tools</Link>: drills about them come first in the list.
+        </p>
       </header>
 
       {p.played === 0 ? (

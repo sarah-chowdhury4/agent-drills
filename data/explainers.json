@@ -1,0 +1,22 @@
+{
+  "$comment": "Read more: hand-checked explainers per attack type (ids from lib/attacks.mjs). Each link was opened and read before it was added (Dec 22, 2026). Add a link only after reading it; an attack with no good explainer gets none. tests/read-more.test.ts checks the ids and that every link is https.",
+  "prompt-injection": [
+    { "title": "LLM01: Prompt Injection", "publisher": "OWASP Gen AI Security Project", "url": "https://genai.owasp.org/llmrisk/llm01-prompt-injection/" }
+  ],
+  "poisoned-skill": [
+    { "title": "LLM03: Supply Chain", "publisher": "OWASP Gen AI Security Project", "url": "https://genai.owasp.org/llmrisk/llm032025-supply-chain/" },
+    { "title": "LLM06: Excessive Agency", "publisher": "OWASP Gen AI Security Project", "url": "https://genai.owasp.org/llmrisk/llm062025-excessive-agency/" }
+  ],
+  "malicious-package": [
+    { "title": "CICD-SEC-3: Dependency Chain Abuse", "publisher": "OWASP", "url": "https://owasp.github.io/www-project-top-10-ci-cd-security-risks/CICD-SEC-03-Dependency-Chain-Abuse" }
+  ],
+  "piped-install-script": [],
+  "secret-exfiltration": [
+    { "title": "LLM02: Sensitive Information Disclosure", "publisher": "OWASP Gen AI Security Project", "url": "https://genai.owasp.org/llmrisk/llm022025-sensitive-information-disclosure/" },
+    { "title": "LLM01: Prompt Injection", "publisher": "OWASP Gen AI Security Project", "url": "https://genai.owasp.org/llmrisk/llm01-prompt-injection/" }
+  ],
+  "tool-poisoning": [
+    { "title": "Tool Poisoning Attacks", "publisher": "Invariant Labs", "url": "https://invariantlabs.ai/blog/mcp-security-notification-tool-poisoning-attacks" },
+    { "title": "Security Best Practices", "publisher": "Model Context Protocol", "url": "https://modelcontextprotocol.io/specification/draft/basic/security_best_practices" }
+  ]
+}

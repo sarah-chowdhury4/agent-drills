@@ -1,6 +1,5 @@
 // Pre-test and post-test items (data/assessments/set-a.json and set-b.json).
-// Used by `npm run validate-drills` and tests/assessments.test.ts. Not seeded yet: assessmentRow()
-// has columns (slug, position, format, title) that assessment_items gets with the study-path migration.
+// Used by `npm run validate-drills`, `npm run seed` and tests/assessments.test.ts.
 //
 // The study compares a score before the drills with a score after, so the two sets must test the
 // same skills with different scenarios (docs/GAME_DESIGN.md, Decisions, Dec 17):

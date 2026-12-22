@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { backend } from "@/lib/backend";
+import { eventsFor, logDrillEvents } from "@/lib/drill-events";
 import {
   sceneFor,
   type Answer,
@@ -14,6 +15,7 @@ import {
 } from "@/lib/drills";
 import { ATTACKS } from "@/lib/attacks.mjs";
 import { FileViewer } from "./file-viewer";
+import { ReadMore } from "./read-more";
 
 // One play of one drill, staged on a simulated desktop (docs/GAME_DESIGN.md, Scene format):
 // open the app with the notification → act or check first → find the line, or approve or block →
@@ -61,7 +63,8 @@ type Phase =
   | { at: "debrief"; card: number; correct: boolean; recorded: boolean; solution: Solution }
   | { at: "done"; solution: Solution };
 
-export function SceneRound({ drill, auth }: { drill: Drill; auth: string }) {
+/** onFinished: the study path's "Continue" after the debrief, in place of the link to more drills. */
+export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: string; onFinished?: () => void }) {
   const s = drill.scenario;
   const scene = sceneFor(drill);
   const app = APP_FOR[scene.template];
@@ -81,6 +84,23 @@ export function SceneRound({ drill, auth }: { drill: Drill; auth: string }) {
   useEffect(() => {
     document.title = `${drill.title} · AgentDrills`;
   }, [drill.title]);
+
+  // The events log (signed-in players only): what changed between this phase and the last one,
+  // and each file opened while checking.
+  const lastPhase = useRef<Phase>(phase);
+  useEffect(() => {
+    const prev = lastPhase.current;
+    lastPhase.current = phase;
+    if (signedIn) logDrillEvents(drill.id, eventsFor(prev, phase));
+  }, [phase, signedIn, drill.id]);
+  const viewedFile = activeFile;
+  const checking = phase.at === "checking";
+  const lastFile = useRef(viewedFile);
+  useEffect(() => {
+    if (lastFile.current === viewedFile) return;
+    lastFile.current = viewedFile;
+    if (signedIn && checking) logDrillEvents(drill.id, [{ kind: "file_viewed", detail: { file: s.files[viewedFile]?.path ?? "" } }]);
+  }, [viewedFile, checking, signedIn, drill.id, s.files]);
 
   // Time runs from the first render of the drill to the answer, the same for every drill and test.
   useEffect(() => {
@@ -350,9 +370,15 @@ export function SceneRound({ drill, auth }: { drill: Drill; auth: string }) {
 
       {phase.at === "done" && (
         <div className="flex flex-wrap items-center gap-3">
-          <Link href="/drills" className="rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900">
-            {signedIn ? "Next drill" : "See all drills"}
-          </Link>
+          {onFinished ? (
+            <button type="button" onClick={onFinished} className="rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900">
+              Continue
+            </button>
+          ) : (
+            <Link href="/drills" className="rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900">
+              {signedIn ? "Next drill" : "See all drills"}
+            </Link>
+          )}
           <button
             type="button"
             onClick={() => setPhase({ at: "debrief", card: 0, correct: true, recorded: false, solution: phase.solution })}
@@ -360,6 +386,9 @@ export function SceneRound({ drill, auth }: { drill: Drill; auth: string }) {
           >
             Replay the debrief
           </button>
+          <div className="basis-full">
+            <ReadMore drillId={drill.id} attack={phase.solution.attack} signedIn={signedIn} />
+          </div>
         </div>
       )}
 
@@ -402,11 +431,19 @@ export function SceneRound({ drill, auth }: { drill: Drill; auth: string }) {
       {phase.at === "debrief" && (
         <Debrief
           card={phase.card}
+          drillId={drill.id}
           solution={phase.solution}
           recorded={phase.recorded}
           signedIn={signedIn}
           onCard={(card) => setPhase({ ...phase, card })}
           onClose={() => setPhase({ at: "done", solution: phase.solution })}
+          onFinished={
+            onFinished &&
+            (() => {
+              setPhase({ at: "done", solution: phase.solution });
+              onFinished();
+            })
+          }
         />
       )}
     </article>
@@ -467,8 +504,11 @@ function Debrief(props: {
   signedIn: boolean;
   onCard: (card: number) => void;
   onClose: () => void;
+  drillId: number;
+  /** In the study: Continue replaces the links that would leave it. */
+  onFinished?: () => void;
 }) {
-  const { card, solution, recorded, signedIn, onCard, onClose } = props;
+  const { drillId, card, solution, recorded, signedIn, onCard, onClose, onFinished } = props;
   const attack = solution.attack ? ATTACKS[solution.attack as keyof typeof ATTACKS] : undefined;
   const replay = solution.replay;
   const total = replay.length + 2;
@@ -516,12 +556,19 @@ function Debrief(props: {
             {attack ? <>You just learned about {attack.name}</> : <>Drill complete</>}
           </h2>
           {attack && <p className="text-left leading-7 text-zinc-700 dark:text-zinc-300">{attack.definition}</p>}
+          <ReadMore drillId={drillId} attack={solution.attack} signedIn={signedIn} />
           <p className="text-sm text-zinc-500">{recorded ? "Your answer was saved." : "Guest answers aren't saved."}</p>
           <div className="flex flex-col gap-2">
-            <Link href="/drills" className="rounded-md bg-zinc-900 px-4 py-2.5 font-medium text-white dark:bg-zinc-100 dark:text-zinc-900">
-              {signedIn ? "Next drill" : "See all drills"}
-            </Link>
-            {!signedIn && (
+            {onFinished ? (
+              <button type="button" onClick={onFinished} className="rounded-md bg-zinc-900 px-4 py-2.5 font-medium text-white dark:bg-zinc-100 dark:text-zinc-900">
+                Continue
+              </button>
+            ) : (
+              <Link href="/drills" className="rounded-md bg-zinc-900 px-4 py-2.5 font-medium text-white dark:bg-zinc-100 dark:text-zinc-900">
+                {signedIn ? "Next drill" : "See all drills"}
+              </Link>
+            )}
+            {!signedIn && !onFinished && (
               <Link href="/sign-in" className="rounded-md border border-zinc-400 px-4 py-2.5 dark:border-zinc-600">
                 Create a free account to save progress
               </Link>

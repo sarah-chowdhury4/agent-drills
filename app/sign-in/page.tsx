@@ -1,10 +1,22 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { backend, ensureProfile } from "@/lib/backend";
 import Link from "next/link";
 import { announceAuthChange, useSession } from "@/lib/use-session";
+
+/** Where to go after signing in: ?next= when it is a path on this site, else the home page. */
+function nextPath(): string {
+  return nextPathFrom(window.location.search) ?? "/";
+}
+
+function nextPathFrom(search: string): string | null {
+  const next = new URLSearchParams(search).get("next");
+  return next && /^\/(?!\/)[A-Za-z0-9/_-]*$/.test(next) ? next : null;
+}
+
+const noSubscribe = () => () => {};
 
 const MESSAGES: Record<string, string> = {
   INVALID_EMAIL_OR_PASSWORD: "That email and password don't match an account.",
@@ -28,9 +40,13 @@ export default function SignInPage() {
   // Set after sign-up (or an unverified sign-in): the address waiting for its verification link.
   const [pending, setPending] = useState<string | null>(null);
   const [resent, setResent] = useState(false);
+  // ?next= to continue to; read from the URL in the browser only (empty while rendering on the server).
+  const search = useSyncExternalStore(noSubscribe, () => window.location.search, () => "");
+  const next = search ? nextPathFrom(search) : null;
 
   // The emailed link brings the person back here to sign in.
-  const callbackURL = () => `${window.location.origin}/sign-in`;
+  // The emailed link comes back here with the same ?next=, so a new account still lands where it was going.
+  const callbackURL = () => `${window.location.origin}/sign-in${window.location.search}`;
 
   async function resend() {
     if (!pending) return;
@@ -76,7 +92,7 @@ export default function SignInPage() {
         }
       }
       announceAuthChange();
-      router.push("/");
+      router.push(nextPath());
     } catch {
       setError("We couldn't reach the server. Check your connection and try again.");
     } finally {
@@ -94,6 +110,11 @@ export default function SignInPage() {
           {!session.emailVerified && " Your email isn't verified yet."}
         </p>
         <div className="flex gap-4 text-sm">
+          {next && (
+            <Link href={next} className="font-medium underline underline-offset-4">
+              Continue
+            </Link>
+          )}
           <Link href="/drills" className="underline underline-offset-4">
             Go to drills
           </Link>

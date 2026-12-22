@@ -235,6 +235,15 @@ describe.skipIf(!url)("row level security (local stack)", () => {
     expect((await player.from("drill_events").update({ kind: "checked" }).eq("drill_id", ids.hero).select()).data ?? []).toEqual([]);
   });
 
+  it("drill reading: links only for drills the caller can see", async () => {
+    const shape = { techniques: expect.any(Array) };
+    expect((await anon.rpc("drill_reading", { p_drill_id: ids.hero })).data).toMatchObject(shape);
+    expect((await anon.rpc("drill_reading", { p_drill_id: ids.approved })).data).toBeNull();
+    expect((await player.rpc("drill_reading", { p_drill_id: ids.approved })).data).toMatchObject(shape);
+    expect((await player.rpc("drill_reading", { p_drill_id: ids.draft })).data).toBeNull();
+    expect((await editor.rpc("drill_reading", { p_drill_id: ids.draft })).data).toMatchObject(shape);
+  });
+
   it("a player can't write attempts directly, so a score can't be faked", async () => {
     const insert = await player.from("attempts").insert({ drill_id: ids.hero, correct: true, time_ms: 1 });
     expect(insert.error).not.toBeNull();

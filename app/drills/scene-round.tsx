@@ -15,6 +15,7 @@ import {
 } from "@/lib/drills";
 import { ATTACKS } from "@/lib/attacks.mjs";
 import { FileViewer } from "./file-viewer";
+import { ReadMore } from "./read-more";
 
 // One play of one drill, staged on a simulated desktop (docs/GAME_DESIGN.md, Scene format):
 // open the app with the notification → act or check first → find the line, or approve or block →
@@ -385,6 +386,9 @@ export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: st
           >
             Replay the debrief
           </button>
+          <div className="basis-full">
+            <ReadMore drillId={drill.id} attack={phase.solution.attack} signedIn={signedIn} />
+          </div>
         </div>
       )}
 
@@ -427,6 +431,7 @@ export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: st
       {phase.at === "debrief" && (
         <Debrief
           card={phase.card}
+          drillId={drill.id}
           solution={phase.solution}
           recorded={phase.recorded}
           signedIn={signedIn}
@@ -499,10 +504,11 @@ function Debrief(props: {
   signedIn: boolean;
   onCard: (card: number) => void;
   onClose: () => void;
+  drillId: number;
   /** In the study: Continue replaces the links that would leave it. */
   onFinished?: () => void;
 }) {
-  const { card, solution, recorded, signedIn, onCard, onClose, onFinished } = props;
+  const { drillId, card, solution, recorded, signedIn, onCard, onClose, onFinished } = props;
   const attack = solution.attack ? ATTACKS[solution.attack as keyof typeof ATTACKS] : undefined;
   const replay = solution.replay;
   const total = replay.length + 2;
@@ -550,6 +556,7 @@ function Debrief(props: {
             {attack ? <>You just learned about {attack.name}</> : <>Drill complete</>}
           </h2>
           {attack && <p className="text-left leading-7 text-zinc-700 dark:text-zinc-300">{attack.definition}</p>}
+          <ReadMore drillId={drillId} attack={solution.attack} signedIn={signedIn} />
           <p className="text-sm text-zinc-500">{recorded ? "Your answer was saved." : "Guest answers aren't saved."}</p>
           <div className="flex flex-col gap-2">
             {onFinished ? (

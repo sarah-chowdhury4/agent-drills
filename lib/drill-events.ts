@@ -9,7 +9,8 @@ export type DrillEventKind =
   | "hint_shown"
   | "file_viewed"
   | "debrief_finished"
-  | "debrief_replayed";
+  | "debrief_replayed"
+  | "read_more_opened";
 
 /** The part of the drill player's phase that decides events. */
 export type PhaseShape = { at: string; hint?: string; card?: number };

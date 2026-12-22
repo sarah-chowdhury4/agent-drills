@@ -1,0 +1,25 @@
+{
+  "_note": "Editable. The sites `npm run news` reads every day. Each source has either 'feed' (an RSS or Atom URL) or 'listing' (a page with no feed, read through r.jina.ai, keeping links that match 'link_pattern'). 'kind' is shown nowhere; it records why the source is here: news (daily security news), research (vendor threat research), specialist (developer supply chain and AI-agent security) or context (rarely about agents, kept for major incidents). Only headlines and links are stored, never article text. Chosen Dec 22 2026 from a 45-day sample: see docs/NEWS_SOURCES.md.",
+  "sources": [
+    { "name": "StepSecurity", "kind": "specialist", "homepage": "https://www.stepsecurity.io/blog", "feed": "https://www.stepsecurity.io/blog/rss.xml" },
+    { "name": "Socket", "kind": "specialist", "homepage": "https://socket.dev/blog", "feed": "https://socket.dev/api/blog/feed.atom" },
+    { "name": "Aikido", "kind": "specialist", "homepage": "https://www.aikido.dev/blog", "feed": "https://www.aikido.dev/blog/rss.xml" },
+    { "name": "Wiz Research", "kind": "specialist", "homepage": "https://www.wiz.io/blog/tag/research", "listing": "https://www.wiz.io/blog/tag/research", "link_pattern": "^https://www\\.wiz\\.io/blog/[a-z0-9-]{8,}$" },
+    { "name": "The Hacker News", "kind": "news", "homepage": "https://thehackernews.com", "feed": "https://feeds.feedburner.com/TheHackersNews" },
+    { "name": "Dark Reading", "kind": "news", "homepage": "https://www.darkreading.com", "feed": "https://www.darkreading.com/rss.xml" },
+    { "name": "BleepingComputer", "kind": "news", "homepage": "https://www.bleepingcomputer.com", "feed": "https://www.bleepingcomputer.com/feed/" },
+    { "name": "The Record", "kind": "news", "homepage": "https://therecord.media", "feed": "https://therecord.media/feed" },
+    { "name": "SecurityWeek", "kind": "news", "homepage": "https://www.securityweek.com", "feed": "https://www.securityweek.com/feed/" },
+    { "name": "Microsoft Threat Intelligence", "kind": "research", "homepage": "https://www.microsoft.com/en-us/security/blog/", "feed": "https://www.microsoft.com/en-us/security/blog/feed/" },
+    { "name": "Unit 42", "kind": "research", "homepage": "https://unit42.paloaltonetworks.com", "feed": "https://unit42.paloaltonetworks.com/feed/" },
+    { "name": "Google Threat Intelligence", "kind": "research", "homepage": "https://cloud.google.com/blog/topics/threat-intelligence", "feed": "https://feeds.feedburner.com/threatintelligence/pvexyqv7v0v" },
+    { "name": "Cisco Talos", "kind": "research", "homepage": "https://blog.talosintelligence.com", "feed": "https://blog.talosintelligence.com/rss/" },
+    { "name": "SANS Internet Storm Center", "kind": "research", "homepage": "https://isc.sans.edu", "feed": "https://isc.sans.edu/rssfeed_full.xml" },
+    { "name": "tl;dr sec", "kind": "research", "homepage": "https://tldrsec.com", "feed": "https://tldrsec.com/feed.xml" },
+    { "name": "Krebs on Security", "kind": "context", "homepage": "https://krebsonsecurity.com", "feed": "https://krebsonsecurity.com/feed/" },
+    { "name": "SentinelLabs", "kind": "context", "homepage": "https://www.sentinelone.com/labs/", "feed": "https://www.sentinelone.com/labs/feed/" },
+    { "name": "Securelist", "kind": "context", "homepage": "https://securelist.com", "feed": "https://securelist.com/feed/" },
+    { "name": "Huntress", "kind": "context", "homepage": "https://www.huntress.com/blog", "feed": "https://www.huntress.com/blog/rss.xml" },
+    { "name": "Risky Bulletin", "kind": "context", "homepage": "https://news.risky.biz", "feed": "https://news.risky.biz/rss/" }
+  ]
+}

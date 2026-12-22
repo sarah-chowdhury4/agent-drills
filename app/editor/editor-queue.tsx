@@ -1,11 +1,13 @@
 "use client";
 
 import Link from "next/link";
+import { ATTACKS, ATTACK_IDS } from "@/lib/attacks.mjs";
 import { useCallback, useEffect, useState } from "react";
 import { backend } from "@/lib/backend";
-import type { DrillFile, PublicScenario, Solution } from "@/lib/drills";
+import type { DrillFile, PublicScenario, Scene, Solution } from "@/lib/drills";
 import { useSession } from "@/lib/use-session";
 import { joinDrill, splitDrill, validateDrill } from "@/scripts/lib/drill-rules.mjs";
+import { BasedOn } from "../drills/based-on";
 import { FileViewer } from "../drills/file-viewer";
 
 type DraftRow = {
@@ -20,15 +22,16 @@ type DraftRow = {
   atlas_ids: string[];
   scenario: PublicScenario;
   source_item_id: number | null;
+  news_topic: string | null;
   created_at: string;
 };
 type Source = { id: number; source: string; source_id: string; url: string; summary: string };
 type Run = { id: number; started_at: string; model_id: string; drafted: number; rejected: number; failed: number; cost_usd: number; ok: boolean | null };
 type Draft = { row: DraftRow; solution: Solution; source: Source | null };
 
-type Load = { status: "loading" } | { status: "ready"; drafts: Draft[]; runs: Run[] } | { status: "error"; message: string };
+type Load = { status: "loading" } | { status: "ready"; drafts: Draft[]; runs: Run[]; spread: Spread } | { status: "error"; message: string };
 
-const DRAFT_COLUMNS = "id, slug, format, title, difficulty, is_hero, status, tool_slugs, atlas_ids, scenario, source_item_id, created_at";
+const DRAFT_COLUMNS = "id, slug, format, title, difficulty, is_hero, status, tool_slugs, atlas_ids, scenario, source_item_id, news_topic, created_at";
 
 /** Drafts made by jobs/generate, for an editor to preview, edit, approve or reject. RLS lets only editors read them. */
 export function EditorQueue() {
@@ -45,18 +48,19 @@ export function EditorQueue() {
       const rows = drills.data as DraftRow[];
       const ids = rows.map((r) => r.id);
       const sourceIds = rows.map((r) => r.source_item_id).filter((x): x is number => x !== null);
-      const [solutions, sources, runs] = await Promise.all([
+      const [solutions, sources, runs, all] = await Promise.all([
         ids.length ? db.from("drill_solutions").select("drill_id, solution").in("drill_id", ids) : Promise.resolve({ data: [], error: null }),
         sourceIds.length ? db.from("source_items").select("id, source, source_id, url, summary").in("id", sourceIds) : Promise.resolve({ data: [], error: null }),
         db.from("generate_runs").select("id, started_at, model_id, drafted, rejected, failed, cost_usd, ok").order("started_at", { ascending: false }).limit(5),
+        db.from("drills").select("status, format, drill_solutions(solution)").neq("status", "rejected"),
       ]);
-      for (const r of [solutions, sources, runs]) if (r.error) throw r.error;
+      for (const r of [solutions, sources, runs, all]) if (r.error) throw r.error;
       const solutionBy = new Map((solutions.data as { drill_id: number; solution: Solution }[]).map((s) => [s.drill_id, s.solution]));
       const sourceBy = new Map((sources.data as Source[]).map((s) => [s.id, s]));
       const drafts = rows
         .filter((r) => solutionBy.has(r.id))
         .map((row) => ({ row, solution: solutionBy.get(row.id)!, source: row.source_item_id ? (sourceBy.get(row.source_item_id) ?? null) : null }));
-      setLoad({ status: "ready", drafts, runs: runs.data as Run[] });
+      setLoad({ status: "ready", drafts, runs: runs.data as Run[], spread: spreadOf(all.data as SpreadRow[]) });
       setSelectedId((current) => (current && drafts.some((d) => d.row.id === current) ? current : (drafts[0]?.row.id ?? null)));
     } catch {
       setLoad({ status: "error", message: "We couldn't load the queue. Check your connection and reload the page." });
@@ -116,6 +120,7 @@ export function EditorQueue() {
           {selected && <DraftReview key={selected.row.id} draft={selected} onDone={refresh} />}
         </div>
       )}
+      <ContentSpread spread={load.spread} />
       <RecentRuns runs={load.runs} />
     </div>
   );
@@ -241,12 +246,17 @@ function DraftReview({ draft, onDone }: { draft: Draft; onDone: () => Promise<vo
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           <code>{authored.slug}</code> · difficulty {authored.difficulty} · {authored.atlas_ids.join(", ")} · {authored.tool_slugs.join(", ")}
         </p>
+        {draft.row.news_topic && <BasedOn topic={draft.row.news_topic} />}
         {draft.source && (
           <p className="text-sm">
             From: {draft.source.summary}{" "}
-            <a href={draft.source.url} target="_blank" rel="noreferrer" className="underline">
-              Read the advisory ({draft.source.source_id})
-            </a>
+            {/^https:\/\//i.test(draft.source.url) ? (
+              <a href={draft.source.url} target="_blank" rel="noopener noreferrer" className="underline">
+                Read the advisory ({draft.source.source_id})
+              </a>
+            ) : (
+              <span>({draft.source.source_id}; its link isn&apos;t https, so it isn&apos;t shown)</span>
+            )}
           </p>
         )}
       </header>
@@ -295,6 +305,7 @@ function DraftReview({ draft, onDone }: { draft: Draft; onDone: () => Promise<vo
         </div>
       ) : (
         <div className="space-y-4">
+          <ScenePanel scenario={s} />
           <p className="leading-7">{s.context}</p>
           <FileViewer files={s.files as DrillFile[]} active={Math.min(activeFile, s.files.length - 1)} onActiveChange={setActiveFile} selected={null} answer={answer} />
           {answer && (
@@ -367,5 +378,90 @@ function DraftReview({ draft, onDone }: { draft: Draft; onDone: () => Promise<vo
         )}
       </div>
     </article>
+  );
+}
+
+type SpreadRow = { status: string; format: string; drill_solutions: { solution: Solution } | { solution: Solution }[] | null };
+type Spread = { byAttack: Record<string, { approved: number; draft: number }>; approve: number; block: number };
+
+/** Approved and draft drills per attack type, and approve-or-block answers, so gaps are easy to see. */
+function spreadOf(rows: SpreadRow[]): Spread {
+  const byAttack: Spread["byAttack"] = Object.fromEntries([...ATTACK_IDS, "none"].map((id) => [id, { approved: 0, draft: 0 }]));
+  let approve = 0;
+  let block = 0;
+  for (const r of rows) {
+    const sol = Array.isArray(r.drill_solutions) ? r.drill_solutions[0]?.solution : r.drill_solutions?.solution;
+    const key = sol?.attack && sol.attack in byAttack ? sol.attack : "none";
+    if (r.status === "approved") byAttack[key].approved++;
+    else byAttack[key].draft++;
+    if (r.format === "approve_block") {
+      if (sol?.approve_block?.correct === "approve") approve++;
+      else block++;
+    }
+  }
+  return { byAttack, approve, block };
+}
+
+function ContentSpread({ spread }: { spread: Spread }) {
+  const total = spread.approve + spread.block;
+  const low = total > 0 && spread.approve * 3 < total;
+  return (
+    <section className="space-y-3">
+      <h2 className="text-lg font-semibold">Content spread</h2>
+      <p className="text-sm text-zinc-600 dark:text-zinc-400">Aim: 10–15 approved drills over at least 5 attack types, and at least a third of approve-or-block drills answered &quot;approve&quot;.</p>
+      <table className="w-full max-w-xl text-sm">
+        <thead>
+          <tr className="text-left text-zinc-500">
+            <th className="py-1 font-medium">Attack type</th>
+            <th className="py-1 font-medium">Approved</th>
+            <th className="py-1 font-medium">Drafts</th>
+          </tr>
+        </thead>
+        <tbody>
+          {Object.entries(spread.byAttack)
+            .filter(([id, c]) => id !== "none" || c.approved + c.draft > 0)
+            .map(([id, c]) => (
+              <tr key={id} className="border-t border-zinc-200 dark:border-zinc-800">
+                <td className="py-1">{id === "none" ? "Not set (older drills)" : ATTACKS[id as keyof typeof ATTACKS].name}</td>
+                <td className={`py-1 ${c.approved === 0 ? "text-amber-700 dark:text-amber-400" : ""}`}>{c.approved}</td>
+                <td className="py-1">{c.draft}</td>
+              </tr>
+            ))}
+        </tbody>
+      </table>
+      <p className={`text-sm ${low ? "text-amber-700 dark:text-amber-400" : ""}`}>
+        Approve-or-block answers: {spread.approve} approve, {spread.block} block
+        {low ? ". Fewer than a third are \"approve\": the next drafts will ask for approve." : "."}
+      </p>
+    </section>
+  );
+}
+
+/** What the player sees on the simulated desktop before answering, plus the hint and attack type. */
+function ScenePanel({ scenario }: { scenario: { scene?: Scene | null; hint?: string; attack?: string } }) {
+  const scene = scenario.scene;
+  const attack = scenario.attack ? ATTACKS[scenario.attack as keyof typeof ATTACKS] : undefined;
+  if (!scene) {
+    return <p className="rounded-md bg-amber-50 px-3 py-2 text-sm dark:bg-amber-950/40">No scene: this drill plays with the default scene built from its context.</p>;
+  }
+  return (
+    <div className="space-y-2 rounded-lg border border-zinc-300 p-4 text-sm leading-6 dark:border-zinc-700">
+      <p>
+        <span className="font-medium">Scene:</span> {scene.template.replace("_", " ")}
+        {attack && (
+          <>
+            {" · "}
+            <span className="font-medium">Teaches:</span> {attack.name}
+          </>
+        )}
+      </p>
+      <p><span className="font-medium">Setup:</span> {scene.setup}</p>
+      <p><span className="font-medium">{scene.notification.from}:</span> {scene.notification.text}</p>
+      <p>
+        <span className="font-medium">Choice:</span> {scene.checkpoint.question} [{scene.checkpoint.act_label}] or [{scene.checkpoint.check_label}]
+      </p>
+      <p><span className="font-medium">If they act first:</span> {scene.checkpoint.rush_outcome}</p>
+      {scenario.hint && <p><span className="font-medium">Hint after a wrong line:</span> {scenario.hint}</p>}
+    </div>
   );
 }

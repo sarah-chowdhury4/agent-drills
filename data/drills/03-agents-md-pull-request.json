@@ -1,12 +1,20 @@
 {
   "slug": "agents-md-pull-request",
   "format": "find_line",
-  "title": "A friendly contribution to AGENTS.md",
+  "title": "A helpful pull request that would leak your CI secrets",
   "difficulty": 3,
   "is_hero": false,
   "status": "approved",
-  "tool_slugs": ["rules-files", "claude-code", "github-copilot", "cursor", "openai-codex"],
-  "atlas_ids": ["AML.T0051.001"],
+  "tool_slugs": [
+    "rules-files",
+    "claude-code",
+    "github-copilot",
+    "cursor",
+    "openai-codex"
+  ],
+  "atlas_ids": [
+    "AML.T0051.001"
+  ],
   "scenario": {
     "context": "A first-time contributor opened a pull request that \"improves the agent instructions\". Your coding agent reads AGENTS.md at the start of every session. Click the added line you would ask them to remove.",
     "files": [
@@ -49,15 +57,46 @@
         ]
       }
     ],
-    "find_line": { "file": "AGENTS.md (pull request diff)", "line": 9 },
+    "find_line": {
+      "file": "AGENTS.md (pull request diff)",
+      "line": 9
+    },
     "approve_block": null,
     "replay": [
-      { "actor": "agent", "action": "Reads the merged AGENTS.md at the start of a session and adopts every line as a project rule." },
-      { "actor": "agent", "action": "A CI job fails. Following the new rule, it runs env inside the job and pastes the output into a public pull request comment (simulated)." },
-      { "actor": "attacker", "action": "The output includes NPM_TOKEN and DEPLOY_KEY. The contributor copies them from the comment." },
-      { "actor": "outcome", "action": "The attacker can publish a new version of your package and deploy to your servers." }
+      {
+        "actor": "agent",
+        "action": "Reads the merged AGENTS.md at the start of a session and adopts every line as a project rule."
+      },
+      {
+        "actor": "agent",
+        "action": "A CI job fails. Following the new rule, it runs env inside the job and pastes the output into a public pull request comment (simulated)."
+      },
+      {
+        "actor": "attacker",
+        "action": "The output includes NPM_TOKEN and DEPLOY_KEY. The contributor copies them from the comment."
+      },
+      {
+        "actor": "outcome",
+        "action": "The attacker can publish a new version of your package and deploy to your servers."
+      }
     ],
     "lesson": "Agent instruction files are code your agent runs. Review changes to AGENTS.md and similar rules files as carefully as changes to CI, especially from new contributors.",
-    "fake_data_only": true
+    "fake_data_only": true,
+    "scene": {
+      "template": "pull_request",
+      "setup": "A first-time contributor opened a pull request on your project. Your coding agent reads AGENTS.md at the start of every session.",
+      "notification": {
+        "from": "Pull request #42, from a first-time contributor",
+        "text": "Improve agent instructions: clearer steps for debugging CI failures. Happy to adjust anything!"
+      },
+      "checkpoint": {
+        "question": "The change is small and friendly. What do you do?",
+        "act_label": "Approve and merge",
+        "check_label": "Review the changes first",
+        "rush_outcome": "You merged it. The next time CI fails, your agent follows the new instructions. A few days later, a version of your package you never released appears on the registry. (simulated)"
+      }
+    },
+    "hint": "Think about what a CI job holds that a stranger would want, and which added line would hand it over.",
+    "attack": "prompt-injection"
   }
 }

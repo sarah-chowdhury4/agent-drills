@@ -49,6 +49,21 @@ Not objectives: time on site, daily active users, or anything that rewards playi
 4. **Verdict, front and centre:** a modal over the drill, not text below it. Correct/incorrect, time, points earned.
 5. **Debrief, click-through cards:** what would have happened (replay, one card per step) → why it works (the technique, in plain words) → your rule to copy → read more (optional) → next drill.
 
+**Scenes:** each drill is played on a simulated desktop. The player opens the app with a notification (the AI chat, an email the agent is reading, a terminal, a pull request), and the scene asks for a decision, such as "Execute as AGENTS.md says, or check AGENTS.md first?" Checking first opens the file in the editor, where the player finds the line; acting first plays the consequence, then offers a rewind. Example, instruction-file injection: "You pulled the latest main after a teammate's merge. Your agent says: Ready to continue following AGENTS.md. Execute?" Setups stay realistic: files arrive by clone, pull or merged pull request, not by someone at your desk. Email scenes are about the agent reading email (email-borne prompt injection), not phishing aimed at the person. The drill ends with a card naming the technique learned, from its ATLAS tag.
+
+**Scene format** (what a drill file holds; built in M5):
+
+| Field | Seen by the player | What it is |
+|---|---|---|
+| `scenario.scene.template` | before answering | `chat_editor`, `email_agent`, `terminal` or `pull_request`: which app has the notification |
+| `scenario.scene.setup` | before answering | the opening line, such as "You pulled the latest main after a teammate's merge." |
+| `scenario.scene.notification` | before answering | who sent it (`from`) and what it says (`text`), shown in the app's window |
+| `scenario.scene.checkpoint` | before answering | the question, the two button labels (`act_label`, `check_label`) and `rush_outcome`, shown when the player acts without checking; it must not give away the answer |
+| `scenario.hint` | after a wrong first answer | one sentence that narrows the search without naming the line |
+| `scenario.attack` | after answering | the attack type, one of a fixed list in `lib/attacks.mjs` (prompt injection, poisoned skills and plugins, malicious packages, piped install scripts, secret exfiltration, MCP tool poisoning); the ending card names it and gives its one-sentence definition, and the mastery map groups drills by it |
+
+Play: the desktop shows the setup and an app with a notification → the player opens it and chooses act or check → acting plays `rush_outcome` and offers a rewind → checking opens the files and the final step (find the line, or approve or block) → the verdict appears in the centre; a wrong first answer gets the hint and one more try → the debrief steps through the replay, the lesson and the ending card. The server records every answer with its try number and whether the player checked first; the study counts each player's earliest answer per drill. Drills written before scenes play with a default scene built from their context.
+
 **Progression loop (weeks):**
 
 - **Weekly drop:** "This week's biggest threats", fresh drills every Monday from the weekly job.
@@ -76,7 +91,6 @@ Points and badges aren't the game; the drill is. What makes it fun:
 | Solved counts | "12 solved: 5 easy · 5 medium · 2 hard" (LeetCode style) | Profile page |
 | Activity grid | One square per day played, coloured by drills solved | Profile page |
 | Mastery map | Score per attack type, weakest area highlighted | Doubles as the M5 results page |
-| Badges | A few meaningful ones: first drill, each attack type mastered, a 4-week streak, under 10 seconds | Not dozens |
 | Streak | Weekly, matching the weekly drops | Daily streaks would nag with nothing new to play |
 | Share card | "I spotted it in 7s. Can you?" linking to the guest drill | How it spreads |
 | Leaderboard | None (decided) | Players compete with themselves: personal bests, streaks, mastery |
@@ -113,3 +127,6 @@ Open problems found by checking D1–D5 against the app and data as they stand. 
 | Dec 16 | **Named ranks dropped** (replaces the decision above): with 10–15 drills in total by Jan 8, a 4-week window holds too few drills for tiers to be stable; any label can read as a demotion after time away; and solved counts, the activity grid, mastery and the weekly streak already show progress. Kept: the unlabelled monthly line, "This month: X of Y threats solved". Named ranks can be reconsidered after judging, once a month reliably holds about a dozen drills. |
 | Dec 16 | **Debrief depth:** the same short debrief for everyone; "Read more" has an optional "Technical details" part (CWE, ATLAS technique, the advisory). |
 | Dec 16 | **Leaderboard:** none. |
+| Dec 16 | **Scene engine** added to M5: drills play on a simulated desktop with step-by-step choices ("execute, or check AGENTS.md first?"), four fixed templates, a rewind after a wrong choice, and an ending card naming the technique learned. Defaults proposed with it, open to change: realistic setups (clone, pull, merged PR rather than an unattended desk), email scenes about the agent reading email rather than phishing the person, ending cards that name the real technique. |
+| Dec 16 | **Badges dropped** to make room for the scene engine. Share card kept. |
+| Dec 17 | **Study session kept short: about 12 minutes, never over 15.** Consent and role (1 min) → pre-test of 5 items with no feedback (about 2.5 min) → 3 study drills, the same for everyone, short files at difficulty 1–3 (about 6 min) → post-test of 5 items from the other set (about 2.5 min) → 2 optional feedback questions, skippable (under 30 s) → results. No tool checklist in the study path (public onboarding keeps it). Set A or B first alternates between participants. |

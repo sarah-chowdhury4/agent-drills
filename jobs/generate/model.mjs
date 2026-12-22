@@ -1,4 +1,4 @@
-// The one place the job talks to Claude on Amazon Bedrock (the bedrock-runtime endpoint).
+// The one place the jobs (generate, news) talk to Claude on Amazon Bedrock (the bedrock-runtime endpoint).
 // Credentials come from the AWS credential chain (AWS_PROFILE locally, an assumed role in CI).
 // Only this file imports the SDK, so tests replace callModel with a fake and never call Bedrock.
 //
@@ -17,16 +17,18 @@ import { SYSTEM_PROMPT } from './prompt.mjs'
  * @param {string} cfg.modelId   a Bedrock inference profile ID, e.g. us.anthropic.claude-opus-4-6-v1
  * @param {string} [cfg.region]
  * @param {string} [cfg.effort]  low | medium | high
+ * @param {string} [cfg.system]  system prompt; default: the drill-drafting prompt
+ * @param {object} [cfg.schema]  reply schema; default: the drill schema
+ * @param {number} [cfg.maxTokens]
  */
-export function bedrockModel({ modelId, region, effort = 'medium' }) {
+export function bedrockModel({ modelId, region, effort = 'medium', system = SYSTEM_PROMPT, schema = outputSchema(), maxTokens = 16000 }) {
   const client = new AnthropicBedrock({ awsRegion: region })
-  const schema = outputSchema()
 
   return async function callModel(userText) {
     const message = await client.messages.create({
       model: modelId,
-      max_tokens: 16000,
-      system: SYSTEM_PROMPT,
+      max_tokens: maxTokens,
+      system,
       messages: [{ role: 'user', content: userText }],
       thinking: { type: 'adaptive' },
       output_config: { effort, format: { type: 'json_schema', schema } },

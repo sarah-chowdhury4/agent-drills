@@ -14,7 +14,9 @@
       // The name users see on sign-in pages and in auth email.
       "appName": "AgentDrills",
       // Keep this on in every auth block: without it, password sign-in is off.
-      "emailAndPassword": { "enabled": true, "minPasswordLength": 10 }
+      // requireEmailVerification: a new account must click the emailed link before it can sign in,
+      // so nobody can sign up with an address they don't own (editor roles depend on this).
+      "emailAndPassword": { "enabled": true, "minPasswordLength": 10, "requireEmailVerification": true }
     }
   }
 }

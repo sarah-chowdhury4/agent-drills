@@ -76,7 +76,8 @@ To make an account an editor (after it has signed up): `npm run set-editor -- <e
 
 ```
 npm run generate -- --fake-model   # try the pipeline with a canned reply: no AWS, no cost
-npm run generate                   # draft from up to 3 new advisories with Bedrock
+npm run generate                   # draft up to 3 drills with Bedrock: news stories first, then advisories
+npm run generate -- --from news     # only from news stories (npm run news collects them)
 npm run generate -- --dry-run      # call Bedrock and print the drafts, save nothing
 ```
 
@@ -91,7 +92,19 @@ AWS_REGION=us-east-1
 
 Bedrock grants access per model and per account, so check which Claude models yours can call (Bedrock console, Model catalog). The job calls Bedrock's `bedrock-runtime` endpoint, which serves Claude 4.5 and later.
 
-The workflow in `.github/workflows/weekly-drafts.yml` runs ingest and generate every Monday. It stays off until the repository has the variables it lists, including an IAM role it can assume through GitHub's OIDC token.
+The workflow in `.github/workflows/weekly-drafts.yml` runs ingest and generate every Monday. It stays off until the repository has the variables it lists, including an IAM role it can assume through GitHub's OIDC token. The role needs `bedrock:InvokeModel` on the model and `amplifygen3:Connect` on the backend branch it writes to. Its trust policy should allow only the `main` branch of your repository: check the subject format first with `gh api repos/OWNER/REPO/actions/oidc/customization/sub`, because repositories that use immutable subjects send `repo:OWNER@OWNER_ID/REPO@REPO_ID:ref:refs/heads/main` rather than `repo:OWNER/REPO:ref:refs/heads/main`, and a mismatch fails with "Not authorized to perform sts:AssumeRoleWithWebIdentity".
+
+### Collect the daily news (optional)
+
+`npm run news` reads the security news sites and research blogs in [data/news-sources.json](data/news-sources.json), keeps articles about attacks on AI coding agents and their tools, and shows them on `/drills` as "This week's biggest threats" and at `/feed.xml` as an RSS feed. A keyword filter drops most articles; Claude on Bedrock checks the rest, writes a one-line summary in its own words, and groups articles about the same incident. Sources without a feed are read through [r.jina.ai](https://r.jina.ai). Only headlines, links, dates and the summaries are stored.
+
+```bash
+npm run news -- --dry-run      # fetch and filter only; prints the articles Claude would check
+npm run news -- --fake-model   # the whole job without AWS: the keyword filter decides
+npm run news                   # needs BEDROCK_MODEL_ID; about $0.02-0.07 a run
+```
+
+`.github/workflows/daily-news.yml` runs it every day with the same variables and role as the weekly drafts. An optional `JINA_API_KEY` secret raises r.jina.ai's rate limit. Why these sources: [docs/NEWS_SOURCES.md](docs/NEWS_SOURCES.md).
 
 ## How the Amplify skill was used
 
@@ -101,7 +114,12 @@ See [docs/proof/](docs/proof/build-log.md).
 
 - [GitHub Advisory Database](https://github.com/github/advisory-database), licensed [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). AgentDrills stores facts from it (IDs, package names, versions, severity, CWE IDs, dates) and links to each advisory.
 - [OSV](https://osv.dev), which aggregates advisories from many sources, each under its own licence.
+- News headlines and links from the sites in [data/news-sources.json](data/news-sources.json); each story links to the original articles. Article text is never stored or shown, and summaries are written fresh.
 - [MITRE ATLAS](https://atlas.mitre.org) technique IDs, names and links, from [atlas-data](https://github.com/mitre-atlas/atlas-data) (Apache-2.0, (c) The MITRE Corporation). MITRE ATLAS is a trademark of The MITRE Corporation.
+
+## Security
+
+Found a security problem? Report it privately: see [SECURITY.md](SECURITY.md), which also sums up how the site is protected.
 
 ## License
 

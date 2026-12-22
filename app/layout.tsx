@@ -26,6 +26,13 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       lang="en"
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
     >
+      <head>
+        {/* The Trusted Types policy (see the file). A plain tag in the server's HTML, run before
+            any Next.js code: next/script would add it through script.src, which the policy's own
+            CSP rule blocks until the policy exists. */}
+        {/* eslint-disable-next-line @next/next/no-sync-scripts -- must run before Next.js loads chunks */}
+        <script src="/trusted-types.js" />
+      </head>
       <body className="min-h-full flex flex-col">
         <header className="flex items-center justify-between gap-4 border-b border-zinc-200 px-4 py-3 sm:px-6 dark:border-zinc-800">
           <Link href="/" className="font-semibold">

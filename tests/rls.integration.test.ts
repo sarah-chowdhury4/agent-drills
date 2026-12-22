@@ -50,7 +50,7 @@ describe.skipIf(!url)("row level security (local stack)", () => {
 
   async function signedIn(name: string): Promise<{ client: Client; id: string }> {
     const email = `rls-${name}-${tag}@example.com`;
-    const created = await admin.createUser({ email, password, name });
+    const created = await admin.createUser({ email, password, name, data: { emailVerified: true } });
     if (created.error || !created.data.user) throw new Error(`createUser: ${created.error?.message}`);
     userIds.push(created.data.user.id);
     const client = createClient(url!, LOCAL_KEY);
@@ -178,16 +178,37 @@ describe.skipIf(!url)("row level security (local stack)", () => {
     expect(insert.error).not.toBeNull();
   });
 
-  it("scoring checks the answer and returns the replay and lesson", async () => {
-    const wrong = await otherPlayer.rpc("submit_drill_answer", {
+  it("a wrong first answer gets a hint, not the answer; the second try gets the solution", async () => {
+    const first = await otherPlayer.rpc("submit_drill_answer", {
       p_drill_id: ids.hero,
       p_answer: { file: "README.md", line: 1 },
       p_time_ms: 500,
+      p_try: 1,
+      p_checked_first: true,
     });
-    expect(wrong.error).toBeNull();
-    expect(wrong.data).toMatchObject({ correct: false, recorded: true, solution: { lesson: "Test lesson." } });
-    const saved = await otherPlayer.from("attempts").select("correct").eq("drill_id", ids.hero);
-    expect(saved.data).toEqual([{ correct: false }]);
+    expect(first.error).toBeNull();
+    expect(first.data).toMatchObject({ correct: false, recorded: true, retry: true, solution: null });
+    expect(typeof first.data.hint).toBe("string");
+    expect(JSON.stringify(first.data)).not.toContain("Test lesson.");
+
+    const second = await otherPlayer.rpc("submit_drill_answer", {
+      p_drill_id: ids.hero,
+      p_answer: { file: "README.md", line: 1 },
+      p_time_ms: 900,
+      p_try: 2,
+      p_checked_first: true,
+    });
+    expect(second.data).toMatchObject({ correct: false, retry: false, solution: { lesson: "Test lesson." } });
+
+    const saved = await otherPlayer
+      .from("attempts")
+      .select("correct, try_number, checked_first")
+      .eq("drill_id", ids.hero)
+      .order("id");
+    expect(saved.data).toEqual([
+      { correct: false, try_number: 1, checked_first: true },
+      { correct: false, try_number: 2, checked_first: true },
+    ]);
   });
 
   it("a guest can answer the hero drill, and nothing is saved", async () => {
@@ -208,6 +229,40 @@ describe.skipIf(!url)("row level security (local stack)", () => {
     expect(guest.error?.code).toBe("P0002");
     const draft = await player.rpc("submit_drill_answer", { p_drill_id: ids.draft, p_answer: {}, p_time_ms: 1 });
     expect(draft.error?.code).toBe("P0002");
+  });
+
+  it("a signed-in player can record at most 30 answers a minute", async () => {
+    const flooder = (await signedIn("flood")).client;
+    const answer = () => flooder.rpc("submit_drill_answer", { p_drill_id: ids.approved, p_answer: { file: "README.md", line: 2 }, p_time_ms: 1 });
+    for (let i = 0; i < 30; i++) expect((await answer()).error).toBeNull();
+    expect((await answer()).error?.code).toBe("PT429");
+  }, 60_000);
+
+  it("news: everyone reads relevant items only; only the job writes", async () => {
+    const tag = `rls-${Date.now()}`;
+    const rows = [
+      { url: `https://news.example.com/${tag}-relevant`, source: "Test", title: "Relevant item", status: "relevant", summary: "A summary.", topic: tag },
+      { url: `https://news.example.com/${tag}-irrelevant`, source: "Test", title: "Irrelevant item", status: "irrelevant" },
+      { url: `https://news.example.com/${tag}-new`, source: "Test", title: "Unchecked item", status: "new" },
+    ];
+    expect((await service.from("news_items").insert(rows)).error).toBeNull();
+    try {
+      const like = `https://news.example.com/${tag}-%`;
+      for (const client of [anon, player]) {
+        const seen = await client.from("news_items").select("title").like("url", like);
+        expect(seen.error).toBeNull();
+        expect(seen.data!.map((r) => r.title)).toEqual(["Relevant item"]);
+        expect((await client.from("news_items").insert({ url: `https://news.example.com/${tag}-x`, source: "X", title: "Forged" })).error).not.toBeNull();
+        expect((await client.from("news_runs").select("id")).data ?? []).toEqual([]);
+      }
+      expect((await anon.from("news_items").select("status")).error).not.toBeNull(); // guests can't read status
+      expect((await editor.from("news_items").select("title").like("url", like)).data).toHaveLength(3);
+      // Which story a drill came from is public, like the drill itself.
+      expect((await anon.from("drills").select("news_topic").eq("id", ids.hero)).error).toBeNull();
+      expect((await player.from("news_topics").select("topic")).data ?? []).toEqual([]);
+    } finally {
+      await service.from("news_items").delete().like("url", `https://news.example.com/${tag}-%`);
+    }
   });
 
   it("a guest can't read a drill's editor columns", async () => {
@@ -238,9 +293,15 @@ describe.skipIf(!url)("row level security (local stack)", () => {
     expect((await player.from("drills").select("editor_notes").eq("id", ids.approved)).error).not.toBeNull();
     expect((await player.from("drills").select("id, title, status").eq("id", ids.approved)).data).toHaveLength(1);
 
-    const review = await editor.from("drill_reviews").upsert({ drill_id: ids.draft, note: "test note" }, { onConflict: "drill_id" }).select("reviewed_by").single();
+    // reviewed_by is stamped by the database: a forged id is replaced with the caller's.
+    const review = await editor
+      .from("drill_reviews")
+      .upsert({ drill_id: ids.draft, note: "test note", reviewed_by: playerId }, { onConflict: "drill_id" })
+      .select("reviewed_by")
+      .single();
     expect(review.error).toBeNull();
     expect(review.data!.reviewed_by).toBeTruthy();
+    expect(review.data!.reviewed_by).not.toBe(playerId);
     expect((await player.from("drill_reviews").select("note").eq("drill_id", ids.draft)).data).toEqual([]);
     expect((await player.from("drill_reviews").insert({ drill_id: ids.approved, note: "x" })).error).not.toBeNull();
     expect((await anon.from("drill_reviews").select("note")).error).not.toBeNull();

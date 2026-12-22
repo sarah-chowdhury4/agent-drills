@@ -40,9 +40,10 @@ function* strings(value, where) {
   else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) yield* strings(v, `${where}.${k}`)
 }
 
-function safetyErrors(drill) {
+/** URL, email and credential problems anywhere in a value (used for drills and test items). */
+export function contentSafetyErrors(value, root) {
   const errors = []
-  for (const [text, where] of strings(drill, 'drill')) {
+  for (const [text, where] of strings(value, root)) {
     for (const match of text.matchAll(URL_PATTERN)) {
       let host = ''
       try {
@@ -61,6 +62,11 @@ function safetyErrors(drill) {
       }
     }
   }
+  return errors
+}
+
+function safetyErrors(drill) {
+  const errors = contentSafetyErrors(drill, 'drill')
   if (drill?.scenario?.fake_data_only !== true) errors.push('drill.scenario.fake_data_only must be true')
   return errors
 }
@@ -110,8 +116,8 @@ export function validateDrillSet(drills) {
 
 /**
  * Splits an authored drill into the row players may read and the solution only editors may read.
- * The player-facing scenario keeps the context, files and the request to approve or block, never
- * the answer, replay or lesson.
+ * The player-facing scenario keeps the context, files, scene and the request to approve or block,
+ * never the answer, replay, lesson, hint or the attack type it teaches.
  */
 export function splitDrill(drill) {
   const s = drill.scenario
@@ -128,6 +134,7 @@ export function splitDrill(drill) {
       context: s.context,
       files: s.files,
       approve_block: s.approve_block ? { request: s.approve_block.request, options: s.approve_block.options } : null,
+      scene: s.scene ?? null,
     },
   }
   const solution = {
@@ -136,6 +143,9 @@ export function splitDrill(drill) {
     replay: s.replay,
     lesson: s.lesson,
   }
+  // Optional fields stay out of the row when absent, so older drills keep their exact shape.
+  if (s.hint !== undefined) solution.hint = s.hint
+  if (s.attack !== undefined) solution.attack = s.attack
   return { row, solution }
 }
 
@@ -159,6 +169,9 @@ export function joinDrill(row, solution) {
       replay: solution.replay,
       lesson: solution.lesson,
       fake_data_only: true,
+      ...(s.scene ? { scene: s.scene } : {}),
+      ...(solution.hint !== undefined ? { hint: solution.hint } : {}),
+      ...(solution.attack !== undefined ? { attack: solution.attack } : {}),
     },
   }
 }

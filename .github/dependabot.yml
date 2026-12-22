@@ -1,0 +1,28 @@
+# Dependabot: weekly pull requests for outdated npm packages and GitHub Actions, plus immediate
+# ones for packages with a known vulnerability (turn on "Dependabot security updates" in the
+# repository's Settings > Advanced Security). Actions are pinned to commit SHAs; Dependabot
+# updates the SHA and its version comment together.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    open-pull-requests-limit: 5
+    groups:
+      # One pull request for all minor and patch updates; majors arrive one at a time.
+      minor-and-patch:
+        update-types: [minor, patch]
+    commit-message:
+      prefix: "WORKING: deps"
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ["*"]
+    commit-message:
+      prefix: "WORKING: actions"

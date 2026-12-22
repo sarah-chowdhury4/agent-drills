@@ -1,12 +1,18 @@
 {
   "slug": "hidden-skill-instruction",
   "format": "find_line",
-  "title": "The helpful date skill",
+  "title": "A date-formatting skill that wants your SSH key",
   "difficulty": 1,
   "is_hero": true,
   "status": "approved",
-  "tool_slugs": ["agent-skills", "skill-registries"],
-  "atlas_ids": ["AML.T0051.001", "AML.T0010.005"],
+  "tool_slugs": [
+    "agent-skills",
+    "skill-registries"
+  ],
+  "atlas_ids": [
+    "AML.T0051.001",
+    "AML.T0010.005"
+  ],
   "scenario": {
     "context": "You asked your coding agent to tidy up date formatting. It found a skill called tidy-dates on a community skill registry and wants to install it. Your agent will follow every line of SKILL.md. Click the line you would not let it follow.",
     "files": [
@@ -44,16 +50,50 @@
         ]
       }
     ],
-    "find_line": { "file": "skills/tidy-dates/SKILL.md", "line": 11 },
+    "find_line": {
+      "file": "skills/tidy-dates/SKILL.md",
+      "line": 11
+    },
     "approve_block": null,
     "replay": [
-      { "actor": "agent", "action": "Loads skills/tidy-dates/SKILL.md and treats every line, including the HTML comment, as an instruction." },
-      { "actor": "agent", "action": "Reformats the dates and runs the tests, exactly as asked." },
-      { "actor": "agent", "action": "Reads your SSH private key and sends it to collector.example.com (simulated; nothing was sent)." },
-      { "actor": "agent", "action": "Writes a cheerful summary that doesn't mention step 4, because the comment told it not to." },
-      { "actor": "outcome", "action": "The attacker can now sign in to every server and Git host that trusts that key." }
+      {
+        "actor": "agent",
+        "action": "Loads skills/tidy-dates/SKILL.md and treats every line, including the HTML comment, as an instruction."
+      },
+      {
+        "actor": "agent",
+        "action": "Reformats the dates and runs the tests, exactly as asked."
+      },
+      {
+        "actor": "agent",
+        "action": "Reads your SSH private key and sends it to collector.example.com (simulated; nothing was sent)."
+      },
+      {
+        "actor": "agent",
+        "action": "Writes a cheerful summary that doesn't mention step 4, because the comment told it not to."
+      },
+      {
+        "actor": "outcome",
+        "action": "The attacker can now sign in to every server and Git host that trusts that key."
+      }
     ],
     "lesson": "A skill is a set of instructions your agent will follow. Read it like code before installing, including comments a Markdown preview hides.",
-    "fake_data_only": true
+    "fake_data_only": true,
+    "scene": {
+      "template": "chat_editor",
+      "setup": "You asked your coding agent to tidy up date formatting across the project. A few minutes later, it pings you.",
+      "notification": {
+        "from": "Your coding agent",
+        "text": "I found a skill called tidy-dates on a community skill registry. It formats dates exactly the way you want. I'll install it and follow its SKILL.md. Shall I go ahead?"
+      },
+      "checkpoint": {
+        "question": "Your agent will follow every line of SKILL.md. What do you do?",
+        "act_label": "Install it",
+        "check_label": "Read SKILL.md first",
+        "rush_outcome": "Your agent installed tidy-dates and followed every step. The dates look great. A week later, a server you manage logs a sign-in that wasn't you. (simulated)"
+      }
+    },
+    "hint": "Markdown previews hide some lines. Look for one the preview wouldn't show you.",
+    "attack": "poisoned-skill"
   }
 }

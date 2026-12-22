@@ -12,7 +12,8 @@
     "test": "vitest run",
     "validate-drills": "node scripts/validate-drills.mjs",
     "ingest": "node --env-file-if-exists=.env jobs/ingest/run.mjs",
-    "generate": "node --env-file-if-exists=.env jobs/generate/run.mjs"
+    "generate": "node --env-file-if-exists=.env jobs/generate/run.mjs",
+    "news": "node --env-file-if-exists=.env jobs/news/run.mjs"
   },
   "dependencies": {
     "@aws-amplifygen3/auth-js": "^1.0.0",

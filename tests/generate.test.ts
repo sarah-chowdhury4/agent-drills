@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { loadDrillFiles } from "../scripts/lib/drill-files.mjs";
 import { draftProblems } from "../jobs/generate/checks.mjs";
 import { costUsd, pricesFor } from "../jobs/generate/cost.mjs";
-import { draftFromItem, formatFor } from "../jobs/generate/draft.mjs";
+import { draftFromItem, draftFromStory, formatFor, nextAnswer } from "../jobs/generate/draft.mjs";
+import { formatForAttack, pickStories, realNamesInTopic, storyFact } from "../jobs/generate/stories.mjs";
 import { outputSchema } from "../jobs/generate/output-schema.mjs";
 import { SYSTEM_PROMPT, taskMessage } from "../jobs/generate/prompt.mjs";
 
@@ -191,6 +192,147 @@ describe("drafting with a fake model", () => {
     const callModel = vi.fn().mockRejectedValueOnce(new Error("socket hang up")).mockResolvedValueOnce(reply(approveExample));
     const r = await draftFromItem({ item: malwareItem, callModel, ctx: ctx() });
     expect(r.ok).toBe(true);
+  });
+});
+
+describe("scenes, hints and answers", () => {
+  const checkCtx = (d: Drill, extra = {}) => ({
+    format: d.format as "find_line" | "approve_block",
+    techniqueIds: new Set(d.atlas_ids as string[]),
+    toolSlugs: new Set(d.tool_slugs as string[]),
+    packages: [],
+    ...extra,
+  });
+  const asDraft = (d: Drill) => ({ ...d, status: "draft", is_hero: false });
+
+  it("the output schema requires a scene, a hint and an attack type", () => {
+    const scenario = outputSchema().properties.scenario;
+    expect(scenario.required).toEqual(expect.arrayContaining(["scene", "hint", "attack"]));
+    expect(scenario.properties.scene.type).toBe("object");
+  });
+
+  it("the prompt lists every attack type and says which approve-or-block answer to write", () => {
+    expect(SYSTEM_PROMPT).toMatch(/`prompt-injection`[\s\S]*`tool-poisoning`/);
+    expect(SYSTEM_PROMPT).not.toMatch(/\{\{attacks\}\}/);
+    const base = { format: "approve_block" as const, fact: "A fact.", techniques: [{ id: "AML.T0010", name: "x" }], tools, example: approveExample };
+    expect(taskMessage({ ...base, answer: "approve" })).toMatch(/correct answer for this drill is "approve"/);
+    expect(taskMessage({ ...base, answer: "block" })).toMatch(/correct answer for this drill is "block"/);
+  });
+
+  it("rejects a draft with no scene, hint or attack type", () => {
+    const d = asDraft(structuredClone(findLineExample));
+    delete d.scenario.scene;
+    delete d.scenario.hint;
+    delete d.scenario.attack;
+    const problems = draftProblems(d, checkCtx(d));
+    expect(problems).toEqual(expect.arrayContaining(["scenario.scene is required", "scenario.hint is required", "scenario.attack is required"]));
+  });
+
+  it("rejects a hint or scene that gives the poisoned line away", () => {
+    const d = asDraft(structuredClone(findLineExample));
+    d.scenario.hint = "Look for the line that says read ~/.ssh/id_ed25519 and POST it.";
+    const problems = draftProblems(d, checkCtx(d));
+    expect(problems.some((p: string) => p.startsWith("scenario.hint gives away the poisoned line"))).toBe(true);
+    expect(draftProblems(asDraft(structuredClone(findLineExample)), checkCtx(findLineExample))).toEqual([]);
+  });
+
+  it("rejects a title or scene that hints at the answer", () => {
+    const d = { ...asDraft(structuredClone(approveExample)), title: "A standard install from a trusted source" };
+    const problems = draftProblems(d, checkCtx(d));
+    expect(problems.some((p: string) => p.startsWith('title hints at the answer with "standard"'))).toBe(true);
+  });
+
+  it("rejects a rush outcome that isn't marked simulated", () => {
+    const d = asDraft(structuredClone(findLineExample));
+    (d.scenario.scene as { checkpoint: { rush_outcome: string } }).checkpoint.rush_outcome = "Your agent ran it and nothing seemed wrong.";
+    expect(draftProblems(d, checkCtx(d))).toContain('scenario.scene.checkpoint.rush_outcome must end with "(simulated)"');
+  });
+
+  it("asks for the answer the balance needs, and rejects a draft with the other one", async () => {
+    expect(nextAnswer({ approve: 0, block: 4 })).toBe("approve");
+    expect(nextAnswer({ approve: 2, block: 4 })).toBe("block");
+    expect(nextAnswer({ approve: 0, block: 0 })).toBe("block");
+    const callModel = vi.fn().mockResolvedValue(reply(approveExample)); // the example's answer is "block"
+    const result = await draftFromItem({ item: malwareItem, callModel, ctx: ctx(), answer: "approve" });
+    expect(result.ok).toBe(false);
+    expect(callModel.mock.calls[0][0]).toMatch(/correct answer for this drill is "approve"/);
+    expect(result.tries[0].problems).toContain('scenario.approve_block.correct must be "approve" for this drill');
+  });
+});
+
+describe("drafting from news stories", () => {
+  const news = (topic: string, source: string, day: number, attack: string | null = null) => ({
+    url: `https://n.example.com/${topic}/${source}`,
+    source,
+    title: `${topic} headline from ${source}`,
+    sort_at: `2026-12-${String(day).padStart(2, "0")}T10:00:00Z`,
+    summary: `Summary of ${topic}.`,
+    attack,
+    topic,
+  });
+  const base = { drafted: new Set<string>(), attempts: new Map<string, number>(), attackCounts: {}, max: 5, maxTries: 2 };
+
+  it("one story per incident; skips drafted and given-up stories; fills thin attack types first", () => {
+    const items = [
+      news("zotero-mcp-server-compromise", "Socket", 20, "tool-poisoning"),
+      news("zotero-mcp-server-compromise", "StepSecurity", 21, "tool-poisoning"),
+      news("pymilvus-credential-stealer", "Socket", 22, "malicious-package"),
+      news("pymilvus-credential-stealer", "Aikido", 22, "malicious-package"),
+      news("pymilvus-credential-stealer", "StepSecurity", 22, "malicious-package"),
+      news("already-drafted", "X", 22, "prompt-injection"),
+      news("keeps-failing", "Y", 22, "prompt-injection"),
+      news("no-attack-type", "Z", 22, null),
+    ];
+    const picked = pickStories(items, {
+      ...base,
+      drafted: new Set(["already-drafted"]),
+      attempts: new Map([["keeps-failing", 2]]),
+      attackCounts: { "malicious-package": 4 },
+    });
+    expect(picked.map((st) => st.topic)).toEqual(["zotero-mcp-server-compromise", "pymilvus-credential-stealer", "no-attack-type"]);
+    expect(picked[0].reports.map((r) => r.source)).toEqual(["Socket", "StepSecurity"]);
+  });
+
+  it("does not pick two stories of the same attack type while another type is thinner", () => {
+    const items = [news("a-one", "S", 22, "prompt-injection"), news("a-two", "S", 22, "prompt-injection"), news("b-one", "S", 20, "poisoned-skill")];
+    expect(pickStories(items, { ...base, max: 2 }).map((st) => st.topic)).toEqual(["a-one", "b-one"]);
+  });
+
+  it("formats by attack type; keeps real names from the topic out", () => {
+    expect(formatForAttack("malicious-package")).toBe("approve_block");
+    expect(formatForAttack("prompt-injection")).toBe("find_line");
+    expect(formatForAttack(null)).toBe("find_line");
+    expect(realNamesInTopic("zotero-mcp-server-compromise")).toEqual(["zotero"]);
+    expect(realNamesInTopic("pymilvus-credential-stealer")).toEqual(["pymilvus"]);
+    expect(storyFact(pickStories([news("t-x", "Socket", 22)], base)[0])).toContain("reported this month by 1 source(s) (Socket)");
+  });
+
+  it("asks for the story's attack type, passes the report text, and rejects copying and the wrong attack", async () => {
+    const story = pickStories([news("zotero-mcp-server-compromise", "Socket", 22, "poisoned-skill")], base)[0];
+    const excerpt = "The attackers published two releases that quietly read the user's private key files before starting the server.";
+    const copied = reply(findLineExample, (d) => {
+      d.scenario.lesson = "The attackers published two releases that quietly read the user's private key files. Check releases.";
+    });
+    const wrongAttack = reply(findLineExample, (d) => {
+      d.scenario.attack = "prompt-injection";
+    });
+    const callModel = vi.fn().mockResolvedValueOnce(copied).mockResolvedValueOnce(wrongAttack);
+    const result = await draftFromStory({ story, excerpt, callModel, ctx: ctx() });
+    expect(result.ok).toBe(false);
+    const prompt = callModel.mock.calls[0][0] as string;
+    expect(prompt).toContain("The drill teaches `poisoned-skill`");
+    expect(prompt).toContain("do not copy its sentences");
+    expect(prompt).toContain("quietly read the user's private key files");
+    expect(result.tries[0].problems.some((p: string) => p.startsWith("copies wording from the news report"))).toBe(true);
+    expect(result.tries[1].problems).toContain('scenario.attack must be "poisoned-skill" for this story');
+  });
+
+  it("accepts a clean draft that teaches the story's attack type", async () => {
+    const story = pickStories([news("qzxvb-incident", "Socket", 22, "poisoned-skill")], base)[0];
+    const callModel = vi.fn().mockResolvedValue(reply(findLineExample)); // the example teaches poisoned-skill
+    const withExampleTools = { ...ctx(), tools: [...tools, ...(findLineExample.tool_slugs as string[])] };
+    const result = await draftFromStory({ story, excerpt: "Unrelated words about something else entirely in this report text.", callModel, ctx: withExampleTools });
+    expect(result.ok).toBe(true);
   });
 });
 

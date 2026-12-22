@@ -13,7 +13,7 @@ export function announceAuthChange() {
 export type SessionState =
   | { status: "loading" }
   | { status: "signed-out" }
-  | { status: "signed-in"; userId: string; email: string; role: string }
+  | { status: "signed-in"; userId: string; email: string; emailVerified: boolean; role: string }
   | { status: "error"; message: string };
 
 /** Reads the current session on load and makes sure the user has a profile row. */
@@ -33,7 +33,14 @@ export function useSession(): SessionState {
         const profile = await ensureProfile(user.id);
         if (cancelled) return;
         if ("error" in profile) setState({ status: "error", message: "We couldn't load your profile. Try again." });
-        else setState({ status: "signed-in", userId: user.id, email: user.email ?? "", role: profile.role });
+        else
+          setState({
+            status: "signed-in",
+            userId: user.id,
+            email: user.email ?? "",
+            emailVerified: Boolean(user.emailVerified),
+            role: profile.role,
+          });
       } catch {
         if (!cancelled) setState({ status: "error", message: "We couldn't reach the server. Try again." });
       }

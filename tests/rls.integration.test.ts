@@ -231,6 +231,13 @@ describe.skipIf(!url)("row level security (local stack)", () => {
     expect(draft.error?.code).toBe("P0002");
   });
 
+  it("a signed-in player can record at most 30 answers a minute", async () => {
+    const flooder = (await signedIn("flood")).client;
+    const answer = () => flooder.rpc("submit_drill_answer", { p_drill_id: ids.approved, p_answer: { file: "README.md", line: 2 }, p_time_ms: 1 });
+    for (let i = 0; i < 30; i++) expect((await answer()).error).toBeNull();
+    expect((await answer()).error?.code).toBe("PT429");
+  }, 60_000);
+
   it("a guest can't read a drill's editor columns", async () => {
     expect((await anon.from("drills").select("editor_notes").eq("id", ids.hero)).error).not.toBeNull();
     expect((await anon.from("drills").select("id, title, scenario").eq("id", ids.hero)).data).toHaveLength(1);
@@ -259,9 +266,15 @@ describe.skipIf(!url)("row level security (local stack)", () => {
     expect((await player.from("drills").select("editor_notes").eq("id", ids.approved)).error).not.toBeNull();
     expect((await player.from("drills").select("id, title, status").eq("id", ids.approved)).data).toHaveLength(1);
 
-    const review = await editor.from("drill_reviews").upsert({ drill_id: ids.draft, note: "test note" }, { onConflict: "drill_id" }).select("reviewed_by").single();
+    // reviewed_by is stamped by the database: a forged id is replaced with the caller's.
+    const review = await editor
+      .from("drill_reviews")
+      .upsert({ drill_id: ids.draft, note: "test note", reviewed_by: playerId }, { onConflict: "drill_id" })
+      .select("reviewed_by")
+      .single();
     expect(review.error).toBeNull();
     expect(review.data!.reviewed_by).toBeTruthy();
+    expect(review.data!.reviewed_by).not.toBe(playerId);
     expect((await player.from("drill_reviews").select("note").eq("drill_id", ids.draft)).data).toEqual([]);
     expect((await player.from("drill_reviews").insert({ drill_id: ids.approved, note: "x" })).error).not.toBeNull();
     expect((await anon.from("drill_reviews").select("note")).error).not.toBeNull();

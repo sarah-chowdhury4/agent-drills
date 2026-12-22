@@ -103,7 +103,13 @@ export function SceneRound({ drill, auth }: { drill: Drill; auth: string }) {
         p_checked_first: !(actedFirst || fromAct),
       });
       if (error) {
-        setError(error.code === "P0002" ? "This drill is no longer available." : "We couldn't check your answer. Try again.");
+        setError(
+          error.code === "P0002"
+            ? "This drill is no longer available."
+            : error.code === "PT429"
+              ? "That's a lot of answers in a minute. Wait a moment and try again."
+              : "We couldn't check your answer. Try again.",
+        );
         return;
       }
       const r = data as AnswerResult;

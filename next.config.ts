@@ -1,6 +1,47 @@
 import type { NextConfig } from "next";
 
+const isDev = process.env.NODE_ENV === "development";
+
+// The browser talks to the backend (Data API and auth), so its origin goes in connect-src.
+function backendOrigin(): string {
+  try {
+    return new URL(process.env.AMPLIFY_BACKEND_URL ?? "").origin;
+  } catch {
+    return "";
+  }
+}
+
+// No nonces: they need every page rendered per request, which cacheComponents and partial
+// prerendering rule out (docs/app/guides/content-security-policy.md, "Without Nonces").
+const csp = [
+  "default-src 'self'",
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' blob: data:",
+  "font-src 'self'",
+  `connect-src 'self' ${backendOrigin()}`.trim(),
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'none'",
+  ...(isDev ? [] : ["upgrade-insecure-requests"]),
+].join("; ");
+
+const securityHeaders = [
+  { key: "Content-Security-Policy", value: csp },
+  { key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains" },
+  { key: "X-Frame-Options", value: "DENY" },
+  { key: "X-Content-Type-Options", value: "nosniff" },
+  { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+  { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(), payment=(), usb=()" },
+  { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
+];
+
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
+  async headers() {
+    return [{ source: "/:path*", headers: securityHeaders }];
+  },
   // The backend URL and publishable key are set by `aws amplifygen3 local run` and by every
   // Amplify deployment. Both are safe in browser code: the key only grants the anonymous role
   // (or the signed-in user's), and row level security protects the data.

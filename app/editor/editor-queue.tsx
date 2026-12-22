@@ -247,9 +247,13 @@ function DraftReview({ draft, onDone }: { draft: Draft; onDone: () => Promise<vo
         {draft.source && (
           <p className="text-sm">
             From: {draft.source.summary}{" "}
-            <a href={draft.source.url} target="_blank" rel="noreferrer" className="underline">
-              Read the advisory ({draft.source.source_id})
-            </a>
+            {/^https:\/\//i.test(draft.source.url) ? (
+              <a href={draft.source.url} target="_blank" rel="noopener noreferrer" className="underline">
+                Read the advisory ({draft.source.source_id})
+              </a>
+            ) : (
+              <span>({draft.source.source_id}; its link isn&apos;t https, so it isn&apos;t shown)</span>
+            )}
           </p>
         )}
       </header>

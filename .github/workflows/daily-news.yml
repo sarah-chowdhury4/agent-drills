@@ -1,0 +1,47 @@
+name: Daily news
+
+# Every day: read the security news sources in data/news-sources.json and store headlines about
+# attacks on AI coding agents and their tools (npm run news). Daily because many feeds only hold
+# their last day or two of articles. It also touches the backend every day, so it never pauses
+# for inactivity. Uses the same repository variables and AWS role as the weekly drafts workflow.
+# Optional variables: NEWS_MAX_COST_USD (default 0.5). Optional secret: JINA_API_KEY.
+
+on:
+  schedule:
+    - cron: "30 5 * * *" # daily 05:30 UTC
+  workflow_dispatch:
+
+permissions:
+  id-token: write # lets the job request GitHub's OIDC token for the AWS role
+  contents: read
+
+concurrency:
+  group: daily-news
+  cancel-in-progress: false
+
+jobs:
+  news:
+    if: vars.AWS_ROLE_ARN != '' && vars.AMPLIFY_BACKEND_URL != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      AWS_REGION: ${{ vars.AWS_REGION || 'us-east-1' }}
+      AMPLIFY_BACKEND_URL: ${{ vars.AMPLIFY_BACKEND_URL }}
+      BEDROCK_MODEL_ID: ${{ vars.BEDROCK_MODEL_ID }}
+      NEWS_MAX_COST_USD: ${{ vars.NEWS_MAX_COST_USD || '0.5' }}
+      JINA_API_KEY: ${{ secrets.JINA_API_KEY }}
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a # v4.3.1
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+      - name: Collect news
+        run: npm run news

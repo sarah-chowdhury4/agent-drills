@@ -238,6 +238,30 @@ describe.skipIf(!url)("row level security (local stack)", () => {
     expect((await answer()).error?.code).toBe("PT429");
   }, 60_000);
 
+  it("news: everyone reads relevant items only; only the job writes", async () => {
+    const tag = `rls-${Date.now()}`;
+    const rows = [
+      { url: `https://news.example.com/${tag}-relevant`, source: "Test", title: "Relevant item", status: "relevant", summary: "A summary.", topic: tag },
+      { url: `https://news.example.com/${tag}-irrelevant`, source: "Test", title: "Irrelevant item", status: "irrelevant" },
+      { url: `https://news.example.com/${tag}-new`, source: "Test", title: "Unchecked item", status: "new" },
+    ];
+    expect((await service.from("news_items").insert(rows)).error).toBeNull();
+    try {
+      const like = `https://news.example.com/${tag}-%`;
+      for (const client of [anon, player]) {
+        const seen = await client.from("news_items").select("title").like("url", like);
+        expect(seen.error).toBeNull();
+        expect(seen.data!.map((r) => r.title)).toEqual(["Relevant item"]);
+        expect((await client.from("news_items").insert({ url: `https://news.example.com/${tag}-x`, source: "X", title: "Forged" })).error).not.toBeNull();
+        expect((await client.from("news_runs").select("id")).data ?? []).toEqual([]);
+      }
+      expect((await anon.from("news_items").select("status")).error).not.toBeNull(); // guests can't read status
+      expect((await editor.from("news_items").select("title").like("url", like)).data).toHaveLength(3);
+    } finally {
+      await service.from("news_items").delete().like("url", `https://news.example.com/${tag}-%`);
+    }
+  });
+
   it("a guest can't read a drill's editor columns", async () => {
     expect((await anon.from("drills").select("editor_notes").eq("id", ids.hero)).error).not.toBeNull();
     expect((await anon.from("drills").select("id, title, scenario").eq("id", ids.hero)).data).toHaveLength(1);

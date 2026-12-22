@@ -70,6 +70,10 @@ For a deployed environment, first set `AMPLIFY_BACKEND_PUBLISHABLE_KEY` to the a
 
 `npm run study-report` prints the study's results as Markdown: pre-test vs post-test scores, times, and the study drills. It reports totals and medians only. Add `-- --out docs/proof/study-results.md` to save it.
 
+### Demo account
+
+`npm run demo-account` creates a verified player account for reviewers (default `judge-demo@example.com`, or `-- --email <address>`). The password is random and written only to `local/demo-account.json`, which git ignores; the script never prints it. Run it again with `-- --reset` for a new password. For a deployed backend, set `AMPLIFY_BACKEND_URL` and `AWS_REGION` first, as for `npm run seed`.
+
 ### Collect advisories (optional)
 
 ```

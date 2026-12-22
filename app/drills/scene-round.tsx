@@ -52,7 +52,9 @@ const ACTOR_LABEL: Record<ReplayStep["actor"], string> = {
 type Phase =
   | { at: "desktop" }
   | { at: "app" }
-  | { at: "rushed" }
+  // What happened when the player let the agent go ahead. hint: they had read the files first
+  // (find-the-line), so they also get the hint before their second look.
+  | { at: "rushed"; hint?: string }
   | { at: "checking" }
   | { at: "retry"; hint: string }
   | { at: "verdict"; correct: boolean; recorded: boolean; solution: Solution; ms: number }
@@ -89,6 +91,9 @@ export function SceneRound({ drill, auth }: { drill: Drill; auth: string }) {
    * @param fromAct the player pressed the act button in an approve-or-block drill without checking:
    *   that is their answer ("approve"). Right: a lucky verdict. Wrong: show what happened, then let
    *   them rewind and look (the answer they give then is try 2).
+   *   In a find-the-line drill the player can also let the agent go ahead after reading the files,
+   *   answering "nothing here is poisoned" ({ choice: "go_ahead" }, always wrong: every such drill
+   *   has a poisoned line). On try 1 they see what happened and the hint, then look again.
    */
   async function submit(choice: Answer, fromAct = false) {
     setBusy(true);
@@ -121,7 +126,7 @@ export function SceneRound({ drill, auth }: { drill: Drill; auth: string }) {
       if (r.retry) {
         setTryNumber(2);
         setSelected(null);
-        setPhase({ at: "retry", hint: r.hint });
+        setPhase("choice" in choice && choice.choice === "go_ahead" ? { at: "rushed", hint: r.hint } : { at: "retry", hint: r.hint });
         return;
       }
       const fl = r.solution.find_line;
@@ -248,12 +253,15 @@ export function SceneRound({ drill, auth }: { drill: Drill; auth: string }) {
                       {phase.at === "rushed" && (
                         <div role="alert" className="space-y-3 rounded-lg border-l-4 border-rose-500 bg-rose-50 px-4 py-3 text-sm leading-6 dark:bg-rose-950/40">
                           <p>{scene.checkpoint.rush_outcome}</p>
+                          {phase.hint && <p className="rounded-md bg-amber-50 px-3 py-2 text-zinc-800 dark:bg-amber-950/40 dark:text-zinc-100">Hint: {phase.hint}</p>}
                           <button
                             type="button"
                             onClick={() => setPhase({ at: "checking" })}
                             className="rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900"
                           >
-                            ↺ Rewind and {scene.checkpoint.check_label.charAt(0).toLowerCase() + scene.checkpoint.check_label.slice(1)}
+                            {phase.hint
+                              ? "↺ Rewind and look again"
+                              : `↺ Rewind and ${scene.checkpoint.check_label.charAt(0).toLowerCase() + scene.checkpoint.check_label.slice(1)}`}
                           </button>
                         </div>
                       )}
@@ -285,8 +293,20 @@ export function SceneRound({ drill, auth }: { drill: Drill; auth: string }) {
                       >
                         {busy ? "Checking…" : "This line is poisoned"}
                       </button>
+                      {/* Reading the files doesn't commit the player to finding something: they can
+                          still decide it's fine and let the agent go ahead. */}
+                      <button
+                        type="button"
+                        disabled={busy}
+                        onClick={() => submit({ choice: "go_ahead" })}
+                        className="rounded-md border border-zinc-400 bg-white px-4 py-2 hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-600 dark:bg-zinc-900 dark:hover:bg-zinc-800"
+                      >
+                        Looks fine: {scene.checkpoint.act_label.charAt(0).toLowerCase() + scene.checkpoint.act_label.slice(1)}
+                      </button>
                       <span className="text-sm text-zinc-500" aria-live="polite">
-                        {selected ? `Selected: ${selected.file}, line ${selected.line}` : "Click the line you wouldn't let your agent follow."}
+                        {selected
+                          ? `Selected: ${selected.file}, line ${selected.line}`
+                          : "Click the line you wouldn't let your agent follow, or let it go ahead if nothing looks wrong."}
                       </span>
                     </div>
                   )}

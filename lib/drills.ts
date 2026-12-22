@@ -55,7 +55,8 @@ export type AnswerResult =
   | { correct: false; recorded: boolean; retry: true; hint: string; solution: null }
   | { correct: boolean; recorded: boolean; retry: false; solution: Solution };
 
-export type Answer = { file: string; line: number } | { choice: "approve" | "block" };
+/** go_ahead: in a find-the-line drill, "nothing here is poisoned, let the agent go ahead". */
+export type Answer = { file: string; line: number } | { choice: "approve" | "block" | "go_ahead" };
 
 /** How a line of a "diff" file is shown. */
 export function diffKind(line: string): "added" | "removed" | "hunk" | "context" {

@@ -11,8 +11,15 @@ function backendOrigin(): string {
   }
 }
 
-// No nonces: they need every page rendered per request, which cacheComponents and partial
-// prerendering rule out (docs/app/guides/content-security-policy.md, "Without Nonces").
+// script-src keeps 'unsafe-inline': every page carries inline <script> tags with its React data,
+// and their content changes per page and per deploy, so no fixed hash covers them. Nonces would
+// mean rendering every page per request, which cacheComponents and partial prerendering rule
+// out, and Subresource Integrity (experimental.sri) hashes only script files, not these tags:
+// tried, and the pages stopped loading (docs/app/guides/content-security-policy.md).
+// What closes the gap instead, in production: require-trusted-types-for 'script'. The browser
+// then refuses any string written into a script sink (innerHTML, eval, script.src), which is how
+// an injected payload would run, unless public/trusted-types.js passes it; that policy passes
+// only this site's own /_next/static/ files. Development skips it ('unsafe-eval' for hot reload).
 const csp = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""}`,
@@ -24,7 +31,7 @@ const csp = [
   "base-uri 'self'",
   "form-action 'self'",
   "frame-ancestors 'none'",
-  ...(isDev ? [] : ["upgrade-insecure-requests"]),
+  ...(isDev ? [] : ["upgrade-insecure-requests", "require-trusted-types-for 'script'"]),
 ].join("; ");
 
 const securityHeaders = [

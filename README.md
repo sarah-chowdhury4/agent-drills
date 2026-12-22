@@ -117,6 +117,10 @@ See [docs/proof/](docs/proof/build-log.md).
 - News headlines and links from the sites in [data/news-sources.json](data/news-sources.json); each story links to the original articles. Article text is never stored or shown, and summaries are written fresh.
 - [MITRE ATLAS](https://atlas.mitre.org) technique IDs, names and links, from [atlas-data](https://github.com/mitre-atlas/atlas-data) (Apache-2.0, (c) The MITRE Corporation). MITRE ATLAS is a trademark of The MITRE Corporation.
 
+## Security
+
+Found a security problem? Report it privately: see [SECURITY.md](SECURITY.md), which also sums up how the site is protected.
+
 ## License
 
 [MIT](LICENSE)

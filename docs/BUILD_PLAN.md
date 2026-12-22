@@ -261,7 +261,7 @@ assessment_responses(id PK, user_id, item_id, phase text check (phase in ('pre',
 ### M5: Personalisation and measurement (target Dec 28)
 
 - [ ] Onboarding: the tool checklist → the drill list is filtered by `tool_slugs` (with general drills always included).
-- [ ] Pre-test (set A) before the first drill; post-test (set B) after N drills or on request. Counterbalance: half the users get B first and A second.
+- [ ] Pre-test (set A) before the first drill; post-test (set B) after N drills or on request. Counterbalance: half the users get B first and A second. (Dec 17, study path: 5 items per set, N = 3 fixed study drills, session about 12 minutes; see GAME_DESIGN.md Decisions.)
 - [ ] A consent screen for study participants (text supplied by the developer). No study data without consent.
 - [ ] Results page: pre vs post score, median time to spot, drills completed.
 - [ ] `npm run study-report` exports anonymised aggregates as CSV and Markdown: count, mean pre, mean post, median times.
@@ -275,7 +275,8 @@ assessment_responses(id PK, user_id, item_id, phase text check (phase in ('pre',
 ### M6: Reliability and production (target Dec 31; needs Q4) → tag `mvp`
 
 - [ ] Loading, empty and error states on every page; friendly errors; no blank screens.
-- [ ] Basic rate limiting on sign-up and drill-attempt writes.
+- [ ] Basic rate limiting on sign-up and drill-attempt writes. (Attempts done Dec 16: `submit_drill_answer` refuses a signed-in caller's 31st answer in a minute with `PT429`/HTTP 429, tested. Sign-up relies on the auth service's own limit (`over_request_rate_limit`) and the managed firewall; confirm both on the deployed app.)
+- [x] Security headers from `next.config.ts` `headers()` (Dec 16): CSP (no nonces, since cache components and partial prerendering need static shells, so `script-src` keeps `'unsafe-inline'`), HSTS, `X-Frame-Options: DENY`, nosniff, referrer and permissions policies. The CSP's `connect-src` is built from `AMPLIFY_BACKEND_URL` at build time; if the backend URL changes, rebuild.
 - [ ] Keep-alive plan based on Q4: something must touch the backend at least every 3–4 days, since a weekly cadence leaves no margin against the 7-day pause (for example, a scheduled health request), plus `scripts/health-check.ps1` and `scripts/health-check.sh` that hit the production URL and a Data API read and print PASS/FAIL.
 - [ ] Demo account for judges with sample progress: `npm run demo-account` creates it and writes the password to `local/`, never to git; `npm run demo-account -- --reset` restores its sample progress (for video retakes and after judges use it). The developer puts the login in the submission form.
 - [ ] Landing page: what it is, the threat model, "Try a drill" (guest mode, no account) and "Sign in to the demo".

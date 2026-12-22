@@ -40,9 +40,10 @@ function* strings(value, where) {
   else if (value && typeof value === 'object') for (const [k, v] of Object.entries(value)) yield* strings(v, `${where}.${k}`)
 }
 
-function safetyErrors(drill) {
+/** URL, email and credential problems anywhere in a value (used for drills and test items). */
+export function contentSafetyErrors(value, root) {
   const errors = []
-  for (const [text, where] of strings(drill, 'drill')) {
+  for (const [text, where] of strings(value, root)) {
     for (const match of text.matchAll(URL_PATTERN)) {
       let host = ''
       try {
@@ -61,6 +62,11 @@ function safetyErrors(drill) {
       }
     }
   }
+  return errors
+}
+
+function safetyErrors(drill) {
+  const errors = contentSafetyErrors(drill, 'drill')
   if (drill?.scenario?.fake_data_only !== true) errors.push('drill.scenario.fake_data_only must be true')
   return errors
 }

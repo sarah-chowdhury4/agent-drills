@@ -1,0 +1,105 @@
+// The study report: pre-test vs post-test scores, times, and the study drills, as Markdown.
+// Usage: npm run study-report [-- options]
+//   --out FILE         also write the report to FILE (for example docs/proof/study-results.md)
+//   --feedback         include the participants' free-text feedback (read it first: it may name people)
+//   --include-editors  count editor accounts too (left out by default: they test the app)
+// Reads the backend in AMPLIFY_BACKEND_URL, else the local stack (see scripts/lib/service-client.mjs).
+// Reports totals, medians and per-position shares only: no emails, names or user ids.
+import { writeFileSync } from 'node:fs'
+import { parseArgs } from 'node:util'
+import { serviceClient } from './lib/service-client.mjs'
+import { studyStats } from './lib/study-stats.mjs'
+
+const { values: opts } = parseArgs({
+  options: {
+    out: { type: 'string' },
+    feedback: { type: 'boolean', default: false },
+    'include-editors': { type: 'boolean', default: false },
+  },
+})
+
+const STUDY_DRILLS = ['hidden-skill-instruction', 'readme-setup-script', 'agents-md-pull-request']
+
+const db = serviceClient()
+async function must(query, what) {
+  const { data, error } = await query
+  if (error) {
+    console.error(`study-report: ${what} failed: ${error.message}`)
+    process.exit(1)
+  }
+  return data
+}
+
+const editors = new Set((await must(db.from('profiles').select('user_id').eq('role', 'editor'), 'reading editors')).map((p) => p.user_id))
+const keep = (r) => opts['include-editors'] || !editors.has(r.user_id)
+const sessions = (await must(db.from('study_sessions').select('*'), 'reading sessions')).filter(keep)
+const ids = new Set(sessions.map((s) => s.user_id))
+const responses = (await must(db.from('assessment_responses').select('user_id, item_id, phase, correct, time_ms'), 'reading responses')).filter((r) => ids.has(r.user_id))
+const items = await must(db.from('assessment_items').select('id, item_set, position, skill'), 'reading items')
+const drills = await must(db.from('drills').select('id, slug').in('slug', STUDY_DRILLS), 'reading drills')
+const slugById = new Map(drills.map((d) => [d.id, d.slug]))
+const consented = new Map(sessions.map((s) => [s.user_id, s.consented_at]))
+const attempts = (
+  await must(
+    db.from('attempts').select('user_id, drill_id, correct, try_number, checked_first, created_at').in('drill_id', drills.map((d) => d.id)),
+    'reading attempts',
+  )
+)
+  .filter((a) => ids.has(a.user_id) && a.created_at >= consented.get(a.user_id))
+  .map((a) => ({ ...a, drill_slug: slugById.get(a.drill_id) }))
+
+const s = studyStats({ sessions, responses, items, attempts })
+const num = (x, d = 1) => (x == null ? '–' : Number(x).toFixed(d))
+const pct = (x) => (x == null ? '–' : `${Math.round(x * 100)}%`)
+const secs = (ms) => (ms == null ? '–' : `${(ms / 1000).toFixed(1)} s`)
+const total = items.filter((i) => i.item_set === 'A').length
+
+const lines = [
+  '# Study results',
+  '',
+  `Generated ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC. ${s.finished} of ${s.joined} participants finished${opts['include-editors'] ? ' (editor accounts included)' : ''}.`,
+  '',
+  '## Scores',
+  '',
+  `| | Before the drills | After |`,
+  `|---|---|---|`,
+  `| Mean correct (of ${total}) | ${num(s.preMean)} | ${num(s.postMean)} |`,
+  `| Median correct | ${num(s.preMedian)} | ${num(s.postMedian)} |`,
+  `| Median time per question | ${secs(s.preMedianMs)} | ${secs(s.postMedianMs)} |`,
+  '',
+  `Mean change: ${s.meanChange == null ? '–' : (s.meanChange >= 0 ? '+' : '') + num(s.meanChange)} correct. Improved: ${s.improved}, same: ${s.same}, worse: ${s.worse}.` +
+    (s.signTestP == null ? '' : ` Sign test (two-sided, ties dropped): p = ${num(s.signTestP, 3)}.`),
+  '',
+  '## By question',
+  '',
+  'Each position tests the same skill in both sets, with different files.',
+  '',
+  '| Position | Skill | Right before | Right after |',
+  '|---|---|---|---|',
+  ...s.byPosition.map((p) => `| ${p.position} | ${p.skill} | ${pct(p.pre)} | ${pct(p.post)} |`),
+  '',
+  '## By group',
+  '',
+  '| Group | n | Mean before | Mean after |',
+  '|---|---|---|---|',
+  ...s.byOrder.map((g) => `| Set ${g.value} first | ${g.n} | ${num(g.preMean)} | ${num(g.postMean)} |`),
+  ...s.byBackground.map((g) => `| ${g.value} | ${g.n} | ${num(g.preMean)} | ${num(g.postMean)} |`),
+  '',
+  '## Study drills (first answer only)',
+  '',
+  '| Drill | Players | Right first time | Checked before acting |',
+  '|---|---|---|---|',
+  ...s.drills.map((d) => `| ${d.slug} | ${d.n} | ${d.firstRight} | ${d.checkedFirst} |`),
+  '',
+  '## Feedback',
+  '',
+  `How useful were the drills (1–5): mean ${num(s.usefulMean)} from ${s.usefulN} answer${s.usefulN === 1 ? '' : 's'}. ${s.feedbackTexts.length} written comment${s.feedbackTexts.length === 1 ? '' : 's'}.`,
+  ...(opts.feedback && s.feedbackTexts.length ? ['', ...s.feedbackTexts.map((t) => `- ${t.replace(/\s+/g, ' ')}`)] : []),
+  '',
+]
+const report = lines.join('\n')
+console.log(report)
+if (opts.out) {
+  writeFileSync(opts.out, report)
+  console.error(`study-report: written to ${opts.out}`)
+}

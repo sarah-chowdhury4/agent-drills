@@ -15,6 +15,9 @@ export function AccountMenu() {
   if (session.status === "signed-in") {
     return (
       <div className="flex items-center gap-3 text-sm">
+        <Link href="/profile" className="hover:underline">
+          Progress
+        </Link>
         {session.role === "editor" && (
           <Link href="/editor" className="hover:underline">
             Review

@@ -11,6 +11,7 @@
     "set-editor": "node scripts/set-editor.mjs",
     "test": "vitest run",
     "validate-drills": "node scripts/validate-drills.mjs",
+    "study-report": "node scripts/study-report.mjs",
     "ingest": "node --env-file-if-exists=.env jobs/ingest/run.mjs",
     "generate": "node --env-file-if-exists=.env jobs/generate/run.mjs",
     "news": "node --env-file-if-exists=.env jobs/news/run.mjs"

@@ -1,7 +1,7 @@
 {
   "slug": "readme-setup-script",
   "format": "approve_block",
-  "title": "Just run the setup script",
+  "title": "This README tells your agent to run a stranger's script",
   "difficulty": 2,
   "is_hero": false,
   "status": "approved",

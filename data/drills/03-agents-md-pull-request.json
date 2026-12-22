@@ -1,7 +1,7 @@
 {
   "slug": "agents-md-pull-request",
   "format": "find_line",
-  "title": "A friendly contribution to AGENTS.md",
+  "title": "A helpful pull request that would leak your CI secrets",
   "difficulty": 3,
   "is_hero": false,
   "status": "approved",

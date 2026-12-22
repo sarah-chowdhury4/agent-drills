@@ -55,6 +55,21 @@ npm run validate-drills   # checks every drill against the schema and the safety
 
 Then open http://localhost:3000/try to play the sample drill without an account.
 
+### Check a running app
+
+The health check opens the site, checks its security headers, reads from the Data API, and confirms a guest can't read private data. With no arguments it checks the local stack.
+
+| Windows (PowerShell) | macOS / Linux |
+|---|---|
+| `.\scripts\health-check.ps1` | `./scripts/health-check.sh` |
+| `.\scripts\health-check.ps1 -SiteUrl <site URL> -BackendUrl <backend URL>` | `./scripts/health-check.sh <site URL> <backend URL>` |
+
+For a deployed environment, first set `AMPLIFY_BACKEND_PUBLISHABLE_KEY` to the app's publishable key (the one the browser uses). A backend that has been idle can take up to a minute to answer its first request.
+
+### Study results
+
+`npm run study-report` prints the study's results as Markdown: pre-test vs post-test scores, times, and the study drills. It reports totals and medians only. Add `-- --out docs/proof/study-results.md` to save it.
+
 ### Collect advisories (optional)
 
 ```

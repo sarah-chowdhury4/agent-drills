@@ -52,13 +52,16 @@ export function StudyFlow() {
   }, [session.status]);
 
   // Everything the step depends on is on the server, so a reload or another device resumes in place.
+  // Rows are filtered to this person: editors may read everyone's.
+  const userId = session.status === "signed-in" ? session.userId : null;
   const refresh = useCallback(async () => {
+    if (!userId) return;
     try {
       const db = backend();
       const [sess, items, responses, drills, switched] = await Promise.all([
-        db.from("study_sessions").select("first_set, background, finished_at, consented_at").maybeSingle(),
+        db.from("study_sessions").select("user_id, first_set, background, finished_at, consented_at").eq("user_id", userId).maybeSingle(),
         db.from("assessment_items").select(ITEM_COLUMNS).order("position"),
-        db.from("assessment_responses").select("item_id"),
+        db.from("assessment_responses").select("item_id").eq("user_id", userId),
         db.from("drills").select("id, slug").in("slug", [...STUDY_DRILLS]),
         readStudyStatus(),
       ]);
@@ -68,7 +71,7 @@ export function StudyFlow() {
       const consentedAt = (sess.data as { consented_at?: string } | null)?.consented_at;
       const attempts =
         drillIds.length && consentedAt
-          ? await db.from("attempts").select("drill_id").in("drill_id", drillIds).gte("created_at", consentedAt)
+          ? await db.from("attempts").select("drill_id").eq("user_id", userId).in("drill_id", drillIds).gte("created_at", consentedAt)
           : { data: [], error: null };
       if (attempts.error) throw new Error("load");
       const slugById = new Map((drills.data ?? []).map((d) => [d.id as number, d.slug as string]));
@@ -88,7 +91,7 @@ export function StudyFlow() {
     } catch {
       setLoad({ status: "error" });
     }
-  }, []);
+  }, [userId]);
 
   useEffect(() => {
     if (session.status !== "signed-in") return;

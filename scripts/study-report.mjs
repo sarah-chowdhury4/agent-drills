@@ -18,7 +18,7 @@ const { values: opts } = parseArgs({
   },
 })
 
-const STUDY_DRILLS = ['hidden-skill-instruction', 'readme-setup-script', 'agents-md-pull-request']
+const STUDY_DRILLS = ['readme-setup-script', 'repo-setup-script', 'agents-md-pull-request'] // as in lib/study.ts
 
 const db = serviceClient()
 async function must(query, what) {
@@ -42,6 +42,12 @@ const items = (await must(db.from('assessment_items').select('id, item_set, posi
 const drills = await must(db.from('drills').select('id, slug').in('slug', STUDY_DRILLS), 'reading drills')
 const slugById = new Map(drills.map((d) => [d.id, d.slug]))
 const consented = new Map(sessions.map((s) => [s.user_id, s.consented_at]))
+// Anyone who answered any drill, study drill or not, before joining had a head start.
+const practised = new Set(
+  (await must(db.from('attempts').select('user_id, created_at').in('user_id', [...ids]), 'reading earlier practice'))
+    .filter((a) => a.created_at < consented.get(a.user_id))
+    .map((a) => a.user_id),
+)
 const attempts = (
   await must(
     db.from('attempts').select('user_id, drill_id, correct, try_number, checked_first, created_at').in('drill_id', drills.map((d) => d.id)),
@@ -60,7 +66,7 @@ const events = (
   .filter((e) => ids.has(e.user_id) && e.created_at >= consented.get(e.user_id))
   .map((e) => ({ ...e, drill_slug: slugById.get(e.drill_id) }))
 
-const s = studyStats({ sessions, responses, items, attempts, events })
+const s = studyStats({ sessions, responses, items, attempts, events, practised })
 const num = (x, d = 1) => (x == null ? '–' : Number(x).toFixed(d))
 const pct = (x) => (x == null ? '–' : `${Math.round(x * 100)}%`)
 const secs = (ms) => (ms == null ? '–' : `${(ms / 1000).toFixed(1)} s`)
@@ -85,9 +91,19 @@ const lines = [
   `Mean change: ${s.meanChange == null ? '–' : (s.meanChange >= 0 ? '+' : '') + num(s.meanChange)} correct. Improved: ${s.improved}, same: ${s.same}, worse: ${s.worse}.` +
     (s.signTestP == null ? '' : ` Sign test (two-sided, ties dropped): p = ${num(s.signTestP, 3)}.`),
   '',
+  '## Earlier practice',
+  '',
+  `${s.practised} of ${s.finished} finished participants had answered a drill while signed in before they joined. Playing the sample drill as a guest leaves no record, so it isn't counted here.`,
+  ...(s.practised
+    ? [
+        '',
+        `Without them (n = ${s.fresh.n}): threats caught ${num(s.fresh.preCaughtMean)} before and ${num(s.fresh.postCaughtMean)} after; safe cases wrongly stopped ${num(s.fresh.preFalseAlarmMean)} before and ${num(s.fresh.postFalseAlarmMean)} after.`,
+      ]
+    : []),
+  '',
   '## By question',
   '',
-  'Each position tests the same skill in both sets, with different files.',
+  'Each position tests the same skill in both sets, with different files. Participants see the questions in their own shuffled order.',
   '',
   '| Position | Skill | Kind | Right before | Right after |',
   '|---|---|---|---|---|',

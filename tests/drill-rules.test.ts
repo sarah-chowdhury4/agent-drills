@@ -18,8 +18,8 @@ function variant(change: (d: typeof hero) => void) {
 const firstLine = (d: typeof hero) => d.scenario.files[0].lines;
 
 describe("hand-written drills", () => {
-  it("there are three, exactly one is the hero, and all pass", () => {
-    expect(files).toHaveLength(3);
+  it("there are four, exactly one is the hero, and all pass", () => {
+    expect(files).toHaveLength(4);
     for (const { file, drill } of files) expect(validateDrill(drill), file).toEqual([]);
     expect(validateDrillSet(files.map((f) => f.drill))).toEqual([]);
     expect(files.filter((f) => f.drill.is_hero)).toHaveLength(1);
@@ -47,11 +47,12 @@ describe("hand-written drills", () => {
     }
   });
 
-  it("every hand-written drill has a scene, a hint and an attack type", () => {
+  it("every hand-written drill has a scene, a hint and, unless it is a safe case, an attack type", () => {
     for (const { file, drill } of files) {
       expect(drill.scenario.scene, file).toBeTruthy();
       expect(drill.scenario.hint, file).toBeTruthy();
-      expect(drill.scenario.attack, file).toBeTruthy();
+      const safe = drill.scenario.approve_block?.correct === "approve";
+      expect(Boolean(drill.scenario.attack), file).toBe(!safe);
     }
   });
 });

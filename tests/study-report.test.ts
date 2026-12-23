@@ -39,7 +39,9 @@ describe("study report numbers", () => {
       { user_id: "u1", drill_slug: "d", kind: "rewound" },
       { user_id: "u2", drill_slug: "d", kind: "debrief_finished" },
     ];
-    const s = studyStats({ sessions, responses, items, attempts, events });
+    const s = studyStats({ sessions, responses, items, attempts, events, practised: new Set(["u2", "u3"]) });
+    // u2 had practised first (u3 too, but never finished): the "fresh" numbers are u1's alone.
+    expect(s).toMatchObject({ practised: 1, fresh: { n: 1, preCaughtMean: 0, postCaughtMean: 1, preFalseAlarmMean: 0, postFalseAlarmMean: 0 } });
     expect(s).toMatchObject({ joined: 3, finished: 2, preMean: 1.5, postMean: 1.5, improved: 1, worse: 1, same: 0 });
     // Position 1 is a threat, position 2 a safe case: u2 stopped the safe one after the drills.
     expect(s).toMatchObject({ preCaughtMean: 0.5, postCaughtMean: 1, preFalseAlarmMean: 0, postFalseAlarmMean: 0.5 });

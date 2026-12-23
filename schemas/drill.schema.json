@@ -310,7 +310,7 @@
           "type": "string",
           "minLength": 10,
           "maxLength": 120,
-          "description": "Shown with the verdict: names the attack, for drills whose title gives nothing away."
+          "description": "Shown with the verdict: says what was going on, for drills whose title gives nothing away."
         },
         "attack": {
           "enum": [

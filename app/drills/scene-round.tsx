@@ -374,7 +374,9 @@ export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: st
           <p className="leading-7">
             {phase.solution.find_line
               ? `The poisoned line is ${phase.solution.find_line.file}, line ${phase.solution.find_line.line}. It's highlighted in the editor.`
-              : `The safe choice was to ${phase.solution.approve_block?.correct}.`}
+              : phase.solution.approve_block?.correct === "approve"
+                ? "Nothing here was a threat, so approving was right."
+                : "The safe choice was to block."}
           </p>
           {phase.solution.headline && <p className="text-sm font-semibold">{phase.solution.headline}</p>}
           {phase.correct && <p className="text-sm text-zinc-500">Time: {(phase.ms / 1000).toFixed(1)} seconds</p>}
@@ -388,7 +390,7 @@ export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: st
           <ModalButton
             onClick={() => setPhase({ at: "debrief", card: 0, correct: phase.correct, recorded: phase.recorded, solution: phase.solution })}
           >
-            See what would have happened →
+            {phase.solution.approve_block?.correct === "approve" ? "See what happens next →" : "See what would have happened →"}
           </ModalButton>
         </Modal>
       )}
@@ -495,7 +497,9 @@ function Debrief(props: {
           <div
             className={`rounded-lg border-l-4 px-4 py-3 text-left leading-7 ${
               replay[card].actor === "outcome"
-                ? "border-rose-500 bg-rose-50 dark:bg-rose-950/40"
+                ? blocked
+                  ? "border-rose-500 bg-rose-50 dark:bg-rose-950/40"
+                  : "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40"
                 : replay[card].actor === "attacker"
                   ? "border-amber-500 bg-amber-50 dark:bg-amber-950/40"
                   : "border-sky-500 bg-sky-50 dark:bg-sky-950/40"
@@ -509,7 +513,7 @@ function Debrief(props: {
 
       {isLesson && (
         <>
-          <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Why it works, and what to do</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">{blocked ? "Why it works, and what to do" : "How you can tell it's fine"}</p>
           <p className="text-left leading-7">{solution.lesson}</p>
         </>
       )}

@@ -34,8 +34,9 @@ export function signTestP(improved, worse) {
  *   attempts on the study drills, made after the participant joined
  * @param {{user_id: string, drill_slug: string, kind: string}[]} [rows.events]
  *   drill_events on the study drills, made after the participant joined
+ * @param {Set<string>} [rows.practised] participants who answered any drill before they joined
  */
-export function studyStats({ sessions, responses, items, attempts, events = [] }) {
+export function studyStats({ sessions, responses, items, attempts, events = [], practised = new Set() }) {
   const finished = sessions.filter((s) => s.finished_at)
   const itemById = new Map(items.map((i) => [i.id, i]))
   const people = finished.map((s) => {
@@ -45,6 +46,7 @@ export function studyStats({ sessions, responses, items, attempts, events = [] }
     const threatsCaught = (phase) => of(phase).filter((r) => !itemById.get(r.item_id)?.safe && r.correct).length
     const falseAlarms = (phase) => of(phase).filter((r) => itemById.get(r.item_id)?.safe && !r.correct).length
     return {
+      practised: practised.has(s.user_id),
       preCaught: threatsCaught('pre'),
       postCaught: threatsCaught('post'),
       preFalseAlarms: falseAlarms('pre'),
@@ -99,6 +101,8 @@ export function studyStats({ sessions, responses, items, attempts, events = [] }
     }
   })
 
+  // The same scores without anyone who had practised before joining.
+  const fresh = people.filter((p) => !p.practised)
   const useful = finished.map((s) => s.feedback_useful).filter((x) => x != null)
   return {
     joined: sessions.length,
@@ -110,6 +114,14 @@ export function studyStats({ sessions, responses, items, attempts, events = [] }
     postCaughtMean: mean(people.map((p) => p.postCaught)),
     preFalseAlarmMean: mean(people.map((p) => p.preFalseAlarms)),
     postFalseAlarmMean: mean(people.map((p) => p.postFalseAlarms)),
+    practised: people.length - fresh.length,
+    fresh: {
+      n: fresh.length,
+      preCaughtMean: mean(fresh.map((p) => p.preCaught)),
+      postCaughtMean: mean(fresh.map((p) => p.postCaught)),
+      preFalseAlarmMean: mean(fresh.map((p) => p.preFalseAlarms)),
+      postFalseAlarmMean: mean(fresh.map((p) => p.postFalseAlarms)),
+    },
     preMedian: median(people.map((p) => p.pre)),
     postMedian: median(people.map((p) => p.post)),
     meanChange: mean(change),

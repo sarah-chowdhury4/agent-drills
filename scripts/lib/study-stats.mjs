@@ -29,7 +29,7 @@ export function signTestP(improved, worse) {
  * @param {object} rows
  * @param {{user_id: string, background: string, first_set: string, consented_at: string, finished_at: string|null, feedback_useful: number|null, feedback_text: string|null}[]} rows.sessions
  * @param {{user_id: string, item_id: number, phase: 'pre'|'post', correct: boolean, time_ms: number}[]} rows.responses
- * @param {{id: number, item_set: string, position: number, skill: string}[]} rows.items
+ * @param {{id: number, item_set: string, position: number, skill: string, safe?: boolean}[]} rows.items
  * @param {{user_id: string, drill_slug: string, correct: boolean, try_number: number, checked_first: boolean|null, created_at: string}[]} rows.attempts
  *   attempts on the study drills, made after the participant joined
  * @param {{user_id: string, drill_slug: string, kind: string}[]} [rows.events]
@@ -41,7 +41,14 @@ export function studyStats({ sessions, responses, items, attempts, events = [] }
   const people = finished.map((s) => {
     const mine = responses.filter((r) => r.user_id === s.user_id)
     const of = (phase) => mine.filter((r) => r.phase === phase)
+    // Threats caught, and safe cases wrongly stopped (false alarms).
+    const threatsCaught = (phase) => of(phase).filter((r) => !itemById.get(r.item_id)?.safe && r.correct).length
+    const falseAlarms = (phase) => of(phase).filter((r) => itemById.get(r.item_id)?.safe && !r.correct).length
     return {
+      preCaught: threatsCaught('pre'),
+      postCaught: threatsCaught('post'),
+      preFalseAlarms: falseAlarms('pre'),
+      postFalseAlarms: falseAlarms('post'),
       background: s.background,
       first_set: s.first_set,
       pre: of('pre').filter((r) => r.correct).length,
@@ -61,7 +68,8 @@ export function studyStats({ sessions, responses, items, attempts, events = [] }
     const at = (phase) =>
       responses.filter((r) => r.phase === phase && finishedIds.has(r.user_id) && itemById.get(r.item_id)?.position === position)
     const share = (rs) => (rs.length ? rs.filter((r) => r.correct).length / rs.length : null)
-    return { position, skill: items.find((i) => i.position === position)?.skill, pre: share(at('pre')), post: share(at('post')) }
+    const example = items.find((i) => i.position === position)
+    return { position, skill: example?.skill, safe: example?.safe ?? false, pre: share(at('pre')), post: share(at('post')) }
   })
 
   const groups = (key) =>
@@ -98,6 +106,10 @@ export function studyStats({ sessions, responses, items, attempts, events = [] }
     people,
     preMean: mean(people.map((p) => p.pre)),
     postMean: mean(people.map((p) => p.post)),
+    preCaughtMean: mean(people.map((p) => p.preCaught)),
+    postCaughtMean: mean(people.map((p) => p.postCaught)),
+    preFalseAlarmMean: mean(people.map((p) => p.preFalseAlarms)),
+    postFalseAlarmMean: mean(people.map((p) => p.postFalseAlarms)),
     preMedian: median(people.map((p) => p.pre)),
     postMedian: median(people.map((p) => p.post)),
     meanChange: mean(change),

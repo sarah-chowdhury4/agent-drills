@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { STUDY_DRILLS, studyStep, type AssessmentItem, type StudySession } from "../lib/study";
+import { STUDY_DRILLS, studyAccess, studyStep, type AssessmentItem, type StudySession } from "../lib/study";
 import { loadDrillFiles } from "../scripts/lib/drill-files.mjs";
+import { joinDrill, splitDrill } from "../scripts/lib/drill-rules.mjs";
 
 const item = (id: number, item_set: "A" | "B", position: number) =>
   ({ id, item_set, position, format: "find_line", title: "t", scenario: { context: "c", files: [], approve_block: null } }) as AssessmentItem;
@@ -27,6 +28,26 @@ describe("study path", () => {
     expect(step(session("A"), [1, 3], [STUDY_DRILLS[0]])).toMatchObject({ at: "drill", slug: STUDY_DRILLS[1], number: 2 });
     expect(step(session("A"), [1, 3], [...STUDY_DRILLS])).toMatchObject({ at: "test", phase: "post", item: { id: 2 } });
     expect(step(session("A"), [1, 2, 3, 4], [...STUDY_DRILLS])).toEqual({ at: "feedback" });
+  });
+
+  it("the switch: closed to newcomers, 24 more hours for people part-way through, results always", () => {
+    const status = (open: boolean, accepts_answers: boolean) => ({ open, accepts_answers, closes_at: null, finish_by: null });
+    expect(studyAccess(status(true, true), null)).toBe("go");
+    expect(studyAccess(status(false, true), null)).toBe("closed");
+    expect(studyAccess(status(false, true), session("A"))).toBe("finish-up");
+    expect(studyAccess(status(false, false), session("A"))).toBe("closed");
+    expect(studyAccess(status(false, false), session("A", true))).toBe("go");
+  });
+
+  it("a study drill's title gives nothing away; its headline is in the answer, not the row players read", () => {
+    const drills = loadDrillFiles().map((f: { drill: Parameters<typeof splitDrill>[0] }) => f.drill).filter((d: { slug: string }) => (STUDY_DRILLS as readonly string[]).includes(d.slug));
+    expect(drills).toHaveLength(3);
+    for (const d of drills) {
+      const { row, solution } = splitDrill(d) as { row: object; solution: { headline?: string } };
+      expect(solution.headline).toBeTruthy();
+      expect(JSON.stringify(row)).not.toContain(solution.headline);
+      expect(joinDrill(row, solution)).toEqual(d);
+    }
   });
 
   it("the study drills are the hand-written, approved drills", () => {

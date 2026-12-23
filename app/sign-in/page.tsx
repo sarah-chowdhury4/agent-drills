@@ -111,14 +111,14 @@ export default function SignInPage() {
         </p>
         <div className="flex gap-4 text-sm">
           {next && (
-            <Link href={next} className="font-medium underline underline-offset-4">
+            <Link href={next} className="link font-medium">
               Continue
             </Link>
           )}
-          <Link href="/drills" className="underline underline-offset-4">
+          <Link href="/drills" className="link">
             Go to drills
           </Link>
-          <Link href="/account" className="underline underline-offset-4">
+          <Link href="/account" className="link">
             {session.emailVerified ? "Your account" : "Verify your email"}
           </Link>
         </div>
@@ -133,7 +133,7 @@ export default function SignInPage() {
           We sent a link to <strong>{pending}</strong>. Open it to verify your address, then sign in.
         </p>
         {resent && <p className="text-sm text-zinc-600 dark:text-zinc-400">Sent again. It can take a minute to arrive.</p>}
-        <button type="button" onClick={resend} className="self-start text-sm underline underline-offset-4">
+        <button type="button" onClick={resend} className="link self-start text-sm">
           Send the link again
         </button>
         <button
@@ -142,7 +142,7 @@ export default function SignInPage() {
             setPending(null);
             setMode("sign-in");
           }}
-          className="self-start text-sm underline underline-offset-4"
+          className="link self-start text-sm"
         >
           Back to sign in
         </button>
@@ -183,14 +183,14 @@ export default function SignInPage() {
         <button
           type="submit"
           disabled={busy}
-          className="rounded-md bg-zinc-900 px-4 py-2 font-medium text-white hover:bg-zinc-700 disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+          className="btn px-4 py-2"
         >
           {busy ? "Please wait…" : isSignUp ? "Create account" : "Sign in"}
         </button>
       </form>
       <button
         type="button"
-        className="text-sm text-zinc-600 underline underline-offset-4 dark:text-zinc-400"
+        className="link text-sm"
         onClick={() => {
           setMode(isSignUp ? "sign-in" : "sign-up");
           setError(null);

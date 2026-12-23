@@ -45,6 +45,8 @@ export type Solution = {
   hint?: string;
   /** An id from lib/attacks.mjs. */
   attack?: string;
+  /** What the drill was about, for drills whose title gives nothing away. */
+  headline?: string;
 };
 
 /**

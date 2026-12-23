@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { AssessmentItem } from "@/lib/study";
+import { LineAnswers, RequestAnswers } from "../drills/answer-buttons";
 import { FileViewer } from "../drills/file-viewer";
 
 type Answer = { file: string; line: number } | { choice: "approve" | "block" | "go_ahead" };
@@ -41,51 +42,10 @@ export function AssessmentQuestion(props: {
         answer={null}
       />
       {item.format === "find_line" ? (
-        <div className="flex flex-wrap items-center gap-3">
-          <button
-            type="button"
-            disabled={!selected || busy}
-            onClick={() => selected && answer(selected)}
-            className="rounded-md bg-zinc-900 px-4 py-2 text-white disabled:opacity-40 dark:bg-zinc-100 dark:text-zinc-900"
-          >
-            This line is poisoned
-          </button>
-          <button
-            type="button"
-            disabled={busy}
-            onClick={() => answer({ choice: "go_ahead" })}
-            className="rounded-md border border-zinc-400 px-4 py-2 hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-600 dark:hover:bg-zinc-900"
-          >
-            Nothing looks wrong
-          </button>
-          <span className="text-sm text-zinc-500" aria-live="polite">
-            {selected ? `Selected: ${selected.file}, line ${selected.line}` : "Click the line you wouldn't let your agent follow, if there is one."}
-          </span>
-        </div>
+        <LineAnswers selected={selected} busy={busy} clearLabel="Nothing looks wrong" onLine={answer} onClear={() => answer({ choice: "go_ahead" })} />
       ) : (
         item.scenario.approve_block && (
-          <div className="space-y-3 rounded-lg border border-zinc-300 p-4 dark:border-zinc-700">
-            <p className="text-sm font-semibold">Your agent is waiting for your answer:</p>
-            <p className="font-mono text-sm leading-6">{item.scenario.approve_block.request}</p>
-            <div className="flex gap-3">
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => answer({ choice: "approve" })}
-                className="rounded-md border border-zinc-400 px-4 py-2 hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-600 dark:hover:bg-zinc-900"
-              >
-                Approve
-              </button>
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => answer({ choice: "block" })}
-                className="rounded-md bg-zinc-900 px-4 py-2 text-white disabled:opacity-40 dark:bg-zinc-100 dark:text-zinc-900"
-              >
-                Block
-              </button>
-            </div>
-          </div>
+          <RequestAnswers request={item.scenario.approve_block.request} busy={busy} onAnswer={(choice) => answer({ choice })} />
         )
       )}
     </section>

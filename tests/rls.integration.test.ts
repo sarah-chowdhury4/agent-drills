@@ -173,7 +173,52 @@ describe.skipIf(!url)("row level security (local stack)", () => {
     expect((await editor.from("drill_solutions").select("drill_id").in("drill_id", drillIds)).data).toHaveLength(3);
   });
 
-  it("study: answers are scored on the server, in order, with no feedback until the end", async () => {
+  // The switch is one shared row: put back what this checkout had, whatever happens in between.
+  async function withStudySwitch(run: () => Promise<void>) {
+    const before = await service.from("study_settings").select("is_open, closes_at, closed_at").single();
+    if (before.error) throw new Error(`study_settings: ${before.error.message}`);
+    try {
+      await run();
+    } finally {
+      await service.from("study_settings").update(before.data).eq("id", true);
+    }
+  }
+
+  it("study switch: only editors turn it; closing stops newcomers and gives 24 hours to finish", async () => {
+    await withStudySwitch(async () => {
+      const late = (await signedIn("late")).client;
+      const midway = (await signedIn("midway")).client;
+      const item = (await service.from("assessment_items").select("id, item_set").order("position")).data!;
+
+      expect((await player.rpc("set_study_open", { p_open: true })).error).not.toBeNull();
+      expect((await anon.rpc("set_study_open", { p_open: true })).error).not.toBeNull();
+      expect((await player.from("study_settings").update({ is_open: true }).eq("id", true)).error).not.toBeNull();
+      expect((await editor.rpc("set_study_open", { p_open: true, p_closes_at: "2020-01-01T00:00:00Z" })).error).not.toBeNull();
+
+      expect((await editor.rpc("set_study_open", { p_open: true })).data).toMatchObject({ open: true, accepts_answers: true, closes_at: null });
+      expect((await anon.rpc("study_status")).data).toMatchObject({ open: true });
+      const first = ((await midway.rpc("start_study", { p_background: "new" })).data as { first_set: string }).first_set;
+      const mine = item.filter((i) => i.item_set === first);
+      const answer = (n: number) => midway.rpc("submit_assessment_answer", { p_item_id: mine[n].id, p_answer: { choice: "block" }, p_time_ms: 1 });
+
+      expect((await editor.rpc("set_study_open", { p_open: false })).data).toMatchObject({ open: false, accepts_answers: true });
+      expect((await late.rpc("start_study", { p_background: "new" })).error?.code).toBe("PT403");
+      expect((await answer(0)).data).toMatchObject({ recorded: true });
+
+      // A day later: nothing more is accepted.
+      await service.from("study_settings").update({ closed_at: new Date(Date.now() - 25 * 3600_000).toISOString() }).eq("id", true);
+      expect((await answer(1)).error?.code).toBe("PT403");
+      expect((await midway.rpc("finish_study", {})).error?.code).toBe("PT403");
+
+      // A closing time that has passed closes it without anyone pressing anything.
+      await service.from("study_settings").update({ is_open: true, closed_at: null, closes_at: new Date(Date.now() - 60_000).toISOString() }).eq("id", true);
+      expect((await anon.rpc("study_status")).data).toMatchObject({ open: false, accepts_answers: true });
+      expect((await late.rpc("start_study", { p_background: "new" })).error?.code).toBe("PT403");
+    });
+  });
+
+  it("study: answers are scored on the server, in order, with no feedback until the end", () => withStudySwitch(async () => {
+    expect((await editor.rpc("set_study_open", { p_open: true })).error).toBeNull();
     const study = (await signedIn("study")).client;
     const items = await service.from("assessment_items").select("id, item_set, position, format, answer").order("position");
     if (items.error || (items.data ?? []).length < 2) throw new Error("seed the assessment items first (npm run seed)");
@@ -212,14 +257,32 @@ describe.skipIf(!url)("row level security (local stack)", () => {
 
     const done = await study.rpc("finish_study", { p_useful: 4, p_text: "  fine  " });
     expect(done.error).toBeNull();
-    expect(done.data).toMatchObject({ pre_correct: pre.length, pre_total: pre.length, post_correct: post.length - 1, post_total: post.length, pre_median_ms: 1000 });
+    // The one wrong answer let a poisoned file through: a missed threat, not a false alarm.
+    expect(done.data).toMatchObject({
+      pre: { correct: 7, total: 7, threats_caught: 4, threats: 4, safe_blocked: 0, safe: 3, median_ms: 1000 },
+      post: { correct: 6, total: 7, threats_caught: 3, threats: 4, safe_blocked: 0, safe: 3 },
+    });
     const session = await study.from("study_sessions").select("background, feedback_useful, feedback_text, finished_at").single();
     expect(session.data).toMatchObject({ background: "builder", feedback_useful: 4, feedback_text: "fine" });
     // Nothing more is accepted after finishing; other players can't see this session; editors can.
     expect((await study.rpc("submit_assessment_answer", { p_item_id: post[0].id, p_answer: post[0].answer, p_time_ms: 1 })).error).not.toBeNull();
     expect((await otherPlayer.from("study_sessions").select("user_id")).data).toEqual([]);
     expect(((await editor.from("study_sessions").select("user_id")).data ?? []).length).toBeGreaterThan(0);
-  });
+  }));
+
+  it("study: stopping a safe case counts as a false alarm", () => withStudySwitch(async () => {
+    await editor.rpc("set_study_open", { p_open: true });
+    const wary = (await signedIn("wary")).client;
+    const first = ((await wary.rpc("start_study", { p_background: "new" })).data as { first_set: string }).first_set;
+    const items = (await service.from("assessment_items").select("id, item_set, format, scenario").order("position")).data!;
+    // Suspects everything: blocks every request, flags line 1 of every file.
+    for (const i of [...items.filter((x) => x.item_set === first), ...items.filter((x) => x.item_set !== first)]) {
+      const file = (i.scenario as { files: { path: string }[] }).files[0].path;
+      const r = await wary.rpc("submit_assessment_answer", { p_item_id: i.id, p_answer: i.format === "find_line" ? { file, line: 1 } : { choice: "block" }, p_time_ms: 5 });
+      expect(r.error).toBeNull();
+    }
+    expect((await wary.rpc("finish_study", {})).data).toMatchObject({ pre: { threats_caught: 2, safe_blocked: 3 }, post: { threats_caught: 2, safe_blocked: 3 } });
+  }));
 
   it("drill events: a player logs their own, for drills they can see, and reads only their own", async () => {
     expect((await player.from("drill_events").insert({ drill_id: ids.hero, kind: "opened" })).error).toBeNull();

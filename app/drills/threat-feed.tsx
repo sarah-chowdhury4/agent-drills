@@ -59,7 +59,7 @@ export function ThreatFeed() {
         <h2 id="threats-heading" className="text-xl font-semibold">
           This week&apos;s biggest threats
         </h2>
-        <a href="/feed.xml" className="text-sm underline">
+        <a href="/feed.xml" className="link text-sm">
           Subscribe (RSS)
         </a>
       </div>
@@ -85,7 +85,7 @@ function Story({ story, practice, now }: { story: NewsStory; practice?: Practice
         {story.reports.length > 1 && <span>· covered by {story.reports.length} sources</span>}
       </div>
       <h3 className="font-medium leading-6">
-        <a href={story.reports[0].url} target="_blank" rel="noopener noreferrer" className="hover:underline">
+        <a href={story.reports[0].url} target="_blank" rel="noopener noreferrer" className="link-nav">
           {story.title}
         </a>
       </h3>
@@ -95,14 +95,14 @@ function Story({ story, practice, now }: { story: NewsStory; practice?: Practice
         {story.reports.map((r, i) => (
           <span key={r.id}>
             {i > 0 && ", "}
-            <a href={r.url} target="_blank" rel="noopener noreferrer" className="underline">
+            <a href={r.url} target="_blank" rel="noopener noreferrer" className="link">
               {r.source}
             </a>
           </span>
         ))}
       </p>
       {practice && (
-        <Link href={`/drills/${practice.slug}`} className="mt-3 inline-block rounded-md bg-zinc-900 px-3 py-1.5 text-sm text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900">
+        <Link href={`/drills/${practice.slug}`} className="btn mt-3 inline-block px-3 py-1.5 text-sm">
           Practise this: {practice.title} →
         </Link>
       )}

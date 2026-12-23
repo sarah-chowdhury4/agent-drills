@@ -117,7 +117,7 @@ export function validateDrillSet(drills) {
 /**
  * Splits an authored drill into the row players may read and the solution only editors may read.
  * The player-facing scenario keeps the context, files, scene and the request to approve or block,
- * never the answer, replay, lesson, hint or the attack type it teaches.
+ * never the answer, replay, lesson, hint, headline or the attack type it teaches.
  */
 export function splitDrill(drill) {
   const s = drill.scenario
@@ -146,6 +146,7 @@ export function splitDrill(drill) {
   // Optional fields stay out of the row when absent, so older drills keep their exact shape.
   if (s.hint !== undefined) solution.hint = s.hint
   if (s.attack !== undefined) solution.attack = s.attack
+  if (s.headline !== undefined) solution.headline = s.headline
   return { row, solution }
 }
 
@@ -172,6 +173,7 @@ export function joinDrill(row, solution) {
       ...(s.scene ? { scene: s.scene } : {}),
       ...(solution.hint !== undefined ? { hint: solution.hint } : {}),
       ...(solution.attack !== undefined ? { attack: solution.attack } : {}),
+      ...(solution.headline !== undefined ? { headline: solution.headline } : {}),
     },
   }
 }

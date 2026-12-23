@@ -6,13 +6,17 @@ import { backend } from "@/lib/backend";
 import {
   BACKGROUNDS,
   STUDY_DRILLS,
+  formatWhen,
+  studyAccess,
   studyStep,
   type AssessmentItem,
   type Background,
   type StudyResults,
   type StudySession,
+  type StudyStatus,
   type StudyStep,
 } from "@/lib/study";
+import { readStudyStatus } from "@/lib/study-status";
 import { useSession } from "@/lib/use-session";
 import { DrillPlayer } from "../drills/drill-player";
 import { AssessmentQuestion } from "./assessment-question";
@@ -20,7 +24,7 @@ import { AssessmentQuestion } from "./assessment-question";
 type Load =
   | { status: "loading" }
   | { status: "error" }
-  | { status: "ready"; step: StudyStep; items: AssessmentItem[]; results: StudyResults | null };
+  | { status: "ready"; step: StudyStep; items: AssessmentItem[]; results: StudyResults | null; access: ReturnType<typeof studyAccess>; finishBy: string | null };
 
 const ITEM_COLUMNS = "id, item_set, position, format, title, scenario";
 
@@ -30,18 +34,35 @@ export function StudyFlow() {
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [status, setStatus] = useState<StudyStatus | null>(null);
+
+  // Signed-out visitors learn that the study is closed before they make an account for it.
+  useEffect(() => {
+    if (session.status !== "signed-out") return;
+    let cancelled = false;
+    (async () => {
+      const s = await readStudyStatus();
+      if (cancelled) return;
+      if (s) setStatus(s);
+      else setLoad({ status: "error" });
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [session.status]);
 
   // Everything the step depends on is on the server, so a reload or another device resumes in place.
   const refresh = useCallback(async () => {
     try {
       const db = backend();
-      const [sess, items, responses, drills] = await Promise.all([
+      const [sess, items, responses, drills, switched] = await Promise.all([
         db.from("study_sessions").select("first_set, background, finished_at, consented_at").maybeSingle(),
         db.from("assessment_items").select(ITEM_COLUMNS).order("position"),
         db.from("assessment_responses").select("item_id"),
         db.from("drills").select("id, slug").in("slug", [...STUDY_DRILLS]),
+        readStudyStatus(),
       ]);
-      if (sess.error || items.error || responses.error || drills.error) throw new Error("load");
+      if (sess.error || items.error || responses.error || drills.error || !switched) throw new Error("load");
       const drillIds = (drills.data ?? []).map((d) => d.id as number);
       // Only drills played after joining count: practising beforehand doesn't skip the study's drills.
       const consentedAt = (sess.data as { consented_at?: string } | null)?.consented_at;
@@ -63,7 +84,7 @@ export function StudyFlow() {
         if (r.error) throw new Error("load");
         results = r.data as StudyResults | null;
       }
-      setLoad({ status: "ready", step, items: items.data as unknown as AssessmentItem[], results });
+      setLoad({ status: "ready", step, items: items.data as unknown as AssessmentItem[], results, access: studyAccess(switched, (sess.data as StudySession | null) ?? null), finishBy: switched.finish_by });
     } catch {
       setLoad({ status: "error" });
     }
@@ -87,6 +108,10 @@ export function StudyFlow() {
     setError(null);
     try {
       const { error } = await backend().rpc(fn, args);
+      if (error?.code === "PT403") {
+        await refresh(); // closed while they were on the page: show that
+        return false;
+      }
       if (error) {
         setError("We couldn't save that. Check your connection and try again.");
         return false;
@@ -101,7 +126,7 @@ export function StudyFlow() {
     }
   }
 
-  if (session.status === "loading" || (session.status === "signed-in" && load.status === "loading")) {
+  if (session.status === "loading" || (session.status === "signed-out" && !status && load.status !== "error") || (session.status === "signed-in" && load.status === "loading")) {
     return <p className="text-zinc-500">Loading the study…</p>;
   }
   if (session.status === "error" || load.status === "error") {
@@ -112,11 +137,12 @@ export function StudyFlow() {
     );
   }
   if (session.status === "signed-out") {
+    if (!status?.open) return <Closed signedIn={false} />;
     return (
       <div className="space-y-4">
         <Intro />
         <p className="leading-7">To take part, sign in or create a free account. Your answers are saved to it, so you can stop and carry on later.</p>
-        <Link href="/sign-in?next=/study" className="inline-block rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900">
+        <Link href="/sign-in?next=/study" className="btn inline-block px-4 py-2">
           Sign in to start
         </Link>
       </div>
@@ -125,8 +151,14 @@ export function StudyFlow() {
   if (load.status !== "ready") return null;
 
   const { step } = load;
+  if (load.access === "closed") return <Closed signedIn />;
   return (
     <div className="space-y-6">
+      {load.access === "finish-up" && load.finishBy && (
+        <p className="rounded-md bg-amber-50 px-4 py-3 text-sm leading-6 dark:bg-amber-950/40">
+          The study has closed to new people. You&apos;d already started, so you can finish until {formatWhen(load.finishBy)}.
+        </p>
+      )}
       {step.at !== "consent" && step.at !== "results" && <Progress step={step} />}
       {step.at === "consent" && <Consent busy={busy} onStart={(background) => call("start_study", { p_background: background })} />}
       {step.at === "test" && (
@@ -157,13 +189,34 @@ export function StudyFlow() {
   );
 }
 
+function Closed({ signedIn }: { signedIn: boolean }) {
+  return (
+    <div className="space-y-4">
+      <h1 className="text-2xl font-semibold">The study is closed</h1>
+      <p className="leading-7 text-zinc-700 dark:text-zinc-300">
+        It isn&apos;t taking answers right now. Thank you to everyone who took part. The drills are open to anyone.
+      </p>
+      <div className="flex flex-wrap items-center gap-4">
+        <Link href="/drills" className="btn">
+          See the drills
+        </Link>
+        {!signedIn && (
+          <Link href="/sign-in?next=/study" className="link">
+            Took part? Sign in to finish or see your results
+          </Link>
+        )}
+      </div>
+    </div>
+  );
+}
+
 function Intro() {
   return (
     <div className="space-y-3">
       <h1 className="text-2xl font-semibold">The AgentDrills study</h1>
       <p className="leading-7 text-zinc-700 dark:text-zinc-300">
-        Does practising on drills make people better at spotting attacks on AI coding agents? This study measures it. It takes about 12 minutes:
-        five short questions, three drills, then five more questions.
+        Does practising on drills make people better at spotting attacks on AI coding agents? This study measures it. It takes about 15 minutes:
+        seven short questions, three drills, then seven more questions. In some questions something is wrong; in others everything is fine.
       </p>
     </div>
   );
@@ -204,7 +257,7 @@ function Consent({ busy, onStart }: { busy: boolean; onStart: (background: Backg
         <ul className="list-disc space-y-1 pl-5">
           <li>We record your answers, how long each took, the role you pick below, and your optional feedback, linked to your account.</li>
           <li>Results are reported only as totals and medians across everyone. Nobody is named.</li>
-          <li>The first five questions give no feedback; the drills do. Take your time: there&apos;s no penalty for it.</li>
+          <li>The questions give no feedback; the drills do. Take your time: there&apos;s no penalty for it.</li>
           <li>Taking part is voluntary. You can stop at any time, and ask the person who invited you to have your answers deleted.</li>
           <li>Every file is made up. Nothing you see is real or runs on your computer.</li>
         </ul>
@@ -225,7 +278,7 @@ function Consent({ busy, onStart }: { busy: boolean; onStart: (background: Backg
       <button
         type="submit"
         disabled={!background || !agreed || busy}
-        className="rounded-md bg-zinc-900 px-4 py-2 text-white disabled:opacity-40 dark:bg-zinc-100 dark:text-zinc-900"
+        className="btn px-4 py-2"
       >
         {busy ? "Starting…" : "Start the study"}
       </button>
@@ -267,10 +320,10 @@ function Feedback({ busy, onFinish }: { busy: boolean; onFinish: (useful: number
         />
       </label>
       <div className="flex gap-3">
-        <button type="submit" disabled={busy} className="rounded-md bg-zinc-900 px-4 py-2 text-white disabled:opacity-40 dark:bg-zinc-100 dark:text-zinc-900">
+        <button type="submit" disabled={busy} className="btn px-4 py-2">
           {busy ? "Saving…" : "Finish and see my results"}
         </button>
-        <button type="button" disabled={busy} onClick={() => onFinish(null, null)} className="px-2 py-2 text-sm underline underline-offset-4">
+        <button type="button" disabled={busy} onClick={() => onFinish(null, null)} className="link px-2 py-2 text-sm">
           Skip
         </button>
       </div>
@@ -280,29 +333,36 @@ function Feedback({ busy, onFinish }: { busy: boolean; onFinish: (useful: number
 
 function Results({ results }: { results: StudyResults | null }) {
   const seconds = (ms: number | null) => (ms == null ? "–" : `${(ms / 1000).toFixed(1)} s`);
+  const rows = ({ pre, post }: StudyResults): [string, string, string][] => [
+    ["Threats you caught", `${pre.threats_caught} of ${pre.threats}`, `${post.threats_caught} of ${post.threats}`],
+    ["Safe cases you wrongly stopped", `${pre.safe_blocked} of ${pre.safe}`, `${post.safe_blocked} of ${post.safe}`],
+    ["Median time per question", seconds(pre.median_ms), seconds(post.median_ms)],
+  ];
   return (
     <section className="space-y-4">
       <h1 className="text-2xl font-semibold">Thank you for taking part</h1>
       {results && (
-        <dl className="grid max-w-md grid-cols-3 gap-x-4 gap-y-2 text-sm">
-          <dt className="sr-only">Measure</dt>
-          <dd className="font-semibold text-zinc-500" aria-hidden="true"></dd>
-          <dd className="font-semibold text-zinc-500">Before the drills</dd>
-          <dd className="font-semibold text-zinc-500">After</dd>
-          <dt>Correct answers</dt>
-          <dd>
-            {results.pre_correct} of {results.pre_total}
-          </dd>
-          <dd>
-            {results.post_correct} of {results.post_total}
-          </dd>
-          <dt>Median time per question</dt>
-          <dd>{seconds(results.pre_median_ms)}</dd>
-          <dd>{seconds(results.post_median_ms)}</dd>
-        </dl>
+        <table className="w-full max-w-lg text-left text-sm">
+          <thead className="text-zinc-600 dark:text-zinc-400">
+            <tr>
+              <td />
+              <th scope="col" className="py-1.5 pr-4 font-semibold">Before the drills</th>
+              <th scope="col" className="py-1.5 font-semibold">After</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows(results).map(([label, before, after]) => (
+              <tr key={label} className="border-t border-zinc-200 dark:border-zinc-800">
+                <th scope="row" className="py-2 pr-4 font-normal">{label}</th>
+                <td className="py-2 pr-4">{before}</td>
+                <td className="py-2">{after}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
       )}
-      <p className="leading-7 text-zinc-700 dark:text-zinc-300">The two sets of questions tested the same skills with different files. Your answers are saved; there&apos;s nothing more to do.</p>
-      <Link href="/drills" className="inline-block rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900">
+      <p className="leading-7 text-zinc-700 dark:text-zinc-300">Catching more threats without stopping more safe work means better judgement, not just more caution. The two sets of questions tested the same skills with different files. Your answers are saved; there&apos;s nothing more to do.</p>
+      <Link href="/drills" className="btn inline-block px-4 py-2">
         Keep practising
       </Link>
     </section>

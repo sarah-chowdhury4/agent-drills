@@ -6,10 +6,10 @@ export default function NotFound() {
       <h1 className="text-2xl font-semibold">Page not found</h1>
       <p className="leading-7 text-zinc-700 dark:text-zinc-300">There&apos;s nothing at this address. It may have moved, or the link may be wrong.</p>
       <div className="flex gap-4">
-        <Link href="/drills" className="rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900">
+        <Link href="/drills" className="btn px-4 py-2">
           See the drills
         </Link>
-        <Link href="/" className="px-2 py-2 underline underline-offset-4">
+        <Link href="/" className="link px-2 py-2">
           Home
         </Link>
       </div>

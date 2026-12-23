@@ -31,14 +31,37 @@ export type AssessmentItem = {
   };
 };
 
-export type StudyResults = {
-  pre_correct: number;
-  pre_total: number;
-  post_correct: number;
-  post_total: number;
-  pre_median_ms: number | null;
-  post_median_ms: number | null;
+/** One test's scores. A safe case is one where the right answer lets the agent go ahead. */
+export type TestScores = {
+  correct: number;
+  total: number;
+  threats_caught: number;
+  threats: number;
+  safe_blocked: number;
+  safe: number;
+  median_ms: number | null;
 };
+export type StudyResults = { pre: TestScores; post: TestScores };
+
+/** The study's switch (study_status() in the database). */
+export type StudyStatus = {
+  open: boolean;
+  /** Open, or closed less than 24 hours ago: people part-way through can finish. */
+  accepts_answers: boolean;
+  closes_at: string | null;
+  finish_by: string | null;
+};
+
+/** What the switch means for this visitor. Results stay readable whether or not the study is open. */
+export function studyAccess(status: StudyStatus, session: StudySession | null): "go" | "finish-up" | "closed" {
+  if (status.open || session?.finished_at) return "go";
+  return session && status.accepts_answers ? "finish-up" : "closed";
+}
+
+/** A date and time in the reader's own time zone, such as "Wed, Dec 30, 6:00 PM". */
+export function formatWhen(iso: string): string {
+  return new Date(iso).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+}
 
 export type StudyStep =
   | { at: "consent" }

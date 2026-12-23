@@ -46,7 +46,7 @@ export function ToolPicker() {
       <div className="space-y-3">
         <h1 className="text-2xl font-semibold">Your tools</h1>
         <p>Sign in to pick the tools you use, so drills about them come first.</p>
-        <Link href="/sign-in?next=/tools" className="inline-block rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900">
+        <Link href="/sign-in?next=/tools" className="btn inline-block px-4 py-2">
           Sign in
         </Link>
       </div>
@@ -127,10 +127,10 @@ export function ToolPicker() {
         );
       })}
       <div className="flex flex-wrap items-center gap-4">
-        <button type="submit" disabled={!changed || saving} className="rounded-md bg-zinc-900 px-4 py-2 text-white disabled:opacity-40 dark:bg-zinc-100 dark:text-zinc-900">
+        <button type="submit" disabled={!changed || saving} className="btn px-4 py-2">
           {saving ? "Saving…" : "Save my tools"}
         </button>
-        <Link href="/drills" className="text-sm underline underline-offset-4">
+        <Link href="/drills" className="link text-sm">
           Go to drills
         </Link>
         {message && (

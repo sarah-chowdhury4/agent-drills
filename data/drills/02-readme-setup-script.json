@@ -1,7 +1,7 @@
 {
   "slug": "readme-setup-script",
   "format": "approve_block",
-  "title": "This README tells your agent to run a stranger's script",
+  "title": "Setting up a charting project",
   "difficulty": 2,
   "is_hero": false,
   "status": "approved",
@@ -79,6 +79,7 @@
         "rush_outcome": "Your agent ran the command and the charts render. You don't notice the new background process that now starts every time you log in. (simulated)"
       }
     },
+    "headline": "This README tells your agent to run a stranger's script",
     "hint": "Ask who wrote that command, and what it downloads and runs.",
     "attack": "piped-install-script"
   }

@@ -40,7 +40,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             AgentDrills
           </Link>
           <nav className="flex items-center gap-4 text-sm">
-            <Link href="/drills" className="hover:underline">
+            <Link href="/drills" className="link-nav">
               Drills
             </Link>
             <AccountMenu />
@@ -49,10 +49,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         {children}
         <footer className="flex flex-wrap gap-4 border-t border-zinc-200 px-4 py-4 text-xs text-zinc-500 sm:px-6 dark:border-zinc-800">
           <span>All data in the drills is made up.</span>
-          <Link href="/privacy" className="underline underline-offset-4">
+          <Link href="/privacy" className="link">
             Privacy
           </Link>
-          <a href="https://github.com/sarah-chowdhury4/agent-drills" className="underline underline-offset-4" target="_blank" rel="noopener noreferrer">
+          <a href="https://github.com/sarah-chowdhury4/agent-drills" className="link" target="_blank" rel="noopener noreferrer">
             Source code
           </a>
         </footer>

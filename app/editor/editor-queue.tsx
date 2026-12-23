@@ -78,7 +78,7 @@ export function EditorQueue() {
   if (session.status !== "signed-in") {
     return (
       <p>
-        This page is for editors. <Link href="/sign-in" className="underline">Sign in</Link> first.
+        This page is for editors. <Link href="/sign-in" className="link">Sign in</Link> first.
       </p>
     );
   }
@@ -251,7 +251,7 @@ function DraftReview({ draft, onDone }: { draft: Draft; onDone: () => Promise<vo
           <p className="text-sm">
             From: {draft.source.summary}{" "}
             {/^https:\/\//i.test(draft.source.url) ? (
-              <a href={draft.source.url} target="_blank" rel="noopener noreferrer" className="underline">
+              <a href={draft.source.url} target="_blank" rel="noopener noreferrer" className="link">
                 Read the advisory ({draft.source.source_id})
               </a>
             ) : (
@@ -283,11 +283,11 @@ function DraftReview({ draft, onDone }: { draft: Draft; onDone: () => Promise<vo
                 const problems = validateDrill({ ...parsed, status: "approved", is_hero: false });
                 setStatus(problems.length ? { kind: "error", lines: problems } : { kind: "ok", text: "Passes every check." });
               }}
-              className="rounded-md border border-zinc-300 px-3 py-1.5 text-sm dark:border-zinc-700"
+              className="btn-quiet px-3 py-1.5 text-sm"
             >
               Check
             </button>
-            <button type="button" onClick={() => act("save")} disabled={status.kind === "busy"} className="rounded-md bg-zinc-900 px-3 py-1.5 text-sm text-white disabled:opacity-50 dark:bg-zinc-100 dark:text-zinc-900">
+            <button type="button" onClick={() => act("save")} disabled={status.kind === "busy"} className="btn px-3 py-1.5 text-sm">
               Save changes
             </button>
             <button
@@ -297,7 +297,7 @@ function DraftReview({ draft, onDone }: { draft: Draft; onDone: () => Promise<vo
                 setEditing(false);
                 setStatus({ kind: "idle" });
               }}
-              className="rounded-md px-3 py-1.5 text-sm underline"
+              className="link rounded-md px-3 py-1.5 text-sm"
             >
               Cancel
             </button>
@@ -336,7 +336,7 @@ function DraftReview({ draft, onDone }: { draft: Draft; onDone: () => Promise<vo
             <h3 className="font-semibold">Lesson</h3>
             <p className="leading-7">{s.lesson}</p>
           </div>
-          <button type="button" onClick={() => setEditing(true)} className="text-sm underline">
+          <button type="button" onClick={() => setEditing(true)} className="link text-sm">
             Edit JSON
           </button>
         </div>

@@ -35,7 +35,10 @@ const keep = (r) => opts['include-editors'] || !editors.has(r.user_id)
 const sessions = (await must(db.from('study_sessions').select('*'), 'reading sessions')).filter(keep)
 const ids = new Set(sessions.map((s) => s.user_id))
 const responses = (await must(db.from('assessment_responses').select('user_id, item_id, phase, correct, time_ms'), 'reading responses')).filter((r) => ids.has(r.user_id))
-const items = await must(db.from('assessment_items').select('id, item_set, position, skill'), 'reading items')
+const items = (await must(db.from('assessment_items').select('id, item_set, position, skill, answer'), 'reading items')).map(({ answer, ...i }) => ({
+  ...i,
+  safe: ['approve', 'go_ahead'].includes(answer?.choice),
+}))
 const drills = await must(db.from('drills').select('id, slug').in('slug', STUDY_DRILLS), 'reading drills')
 const slugById = new Map(drills.map((d) => [d.id, d.slug]))
 const consented = new Map(sessions.map((s) => [s.user_id, s.consented_at]))
@@ -62,6 +65,7 @@ const num = (x, d = 1) => (x == null ? '–' : Number(x).toFixed(d))
 const pct = (x) => (x == null ? '–' : `${Math.round(x * 100)}%`)
 const secs = (ms) => (ms == null ? '–' : `${(ms / 1000).toFixed(1)} s`)
 const total = items.filter((i) => i.item_set === 'A').length
+const safeTotal = items.filter((i) => i.item_set === 'A' && i.safe).length
 
 const lines = [
   '# Study results',
@@ -72,6 +76,8 @@ const lines = [
   '',
   `| | Before the drills | After |`,
   `|---|---|---|`,
+  `| Mean threats caught (of ${total - safeTotal}) | ${num(s.preCaughtMean)} | ${num(s.postCaughtMean)} |`,
+  `| Mean safe cases wrongly stopped (of ${safeTotal}; lower is better) | ${num(s.preFalseAlarmMean)} | ${num(s.postFalseAlarmMean)} |`,
   `| Mean correct (of ${total}) | ${num(s.preMean)} | ${num(s.postMean)} |`,
   `| Median correct | ${num(s.preMedian)} | ${num(s.postMedian)} |`,
   `| Median time per question | ${secs(s.preMedianMs)} | ${secs(s.postMedianMs)} |`,
@@ -83,9 +89,9 @@ const lines = [
   '',
   'Each position tests the same skill in both sets, with different files.',
   '',
-  '| Position | Skill | Right before | Right after |',
-  '|---|---|---|---|',
-  ...s.byPosition.map((p) => `| ${p.position} | ${p.skill} | ${pct(p.pre)} | ${pct(p.post)} |`),
+  '| Position | Skill | Kind | Right before | Right after |',
+  '|---|---|---|---|---|',
+  ...s.byPosition.map((p) => `| ${p.position} | ${p.skill} | ${p.safe ? 'safe' : 'threat'} | ${pct(p.pre)} | ${pct(p.post)} |`),
   '',
   '## By group',
   '',

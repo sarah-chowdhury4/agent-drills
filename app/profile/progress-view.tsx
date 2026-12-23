@@ -40,7 +40,7 @@ export function ProgressView() {
       <div className="space-y-3">
         <h1 className="text-2xl font-semibold">Your progress</h1>
         <p>Sign in to save your answers and see which attacks you spot and which you miss.</p>
-        <Link href="/sign-in?next=/profile" className="inline-block rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900">
+        <Link href="/sign-in?next=/profile" className="btn inline-block px-4 py-2">
           Sign in
         </Link>
       </div>
@@ -66,14 +66,14 @@ export function ProgressView() {
         <h1 className="text-2xl font-semibold">Your progress</h1>
         <p className="text-lg">{monthLine(p.month)}</p>
         <p className="text-sm">
-          <Link href="/tools" className="underline underline-offset-4">Your tools</Link>: drills about them come first in the list.
+          <Link href="/tools" className="link">Your tools</Link>: drills about them come first in the list.
         </p>
       </header>
 
       {p.played === 0 ? (
         <div className="space-y-3 rounded-lg border border-zinc-300 p-4 dark:border-zinc-700">
           <p>You haven&apos;t played a drill yet. Your solved drills, activity and the attacks you spot will show up here.</p>
-          <Link href="/drills" className="inline-block rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900">
+          <Link href="/drills" className="btn inline-block px-4 py-2">
             Play a drill
           </Link>
         </div>

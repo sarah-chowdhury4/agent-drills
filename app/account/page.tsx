@@ -28,7 +28,7 @@ export default function AccountPage() {
       <main className="mx-auto flex w-full max-w-lg flex-col gap-4 px-6 py-16">
         <h1 className="text-2xl font-semibold">Your account</h1>
         <p className="text-sm">You&apos;re not signed in.</p>
-        <Link href="/sign-in" className="self-start underline underline-offset-4">
+        <Link href="/sign-in" className="link self-start">
           Sign in
         </Link>
       </main>
@@ -79,7 +79,7 @@ export default function AccountPage() {
             type="button"
             disabled={sent === "sending"}
             onClick={() => sendLink(session.email)}
-            className="self-start rounded-md bg-zinc-900 px-3 py-1.5 font-medium text-white hover:bg-zinc-700 disabled:opacity-60 dark:bg-zinc-100 dark:text-zinc-900"
+            className="btn self-start px-3 py-1.5"
           >
             {sent === "sending" ? "Sending…" : sent === "sent" ? "Send it again" : "Send verification link"}
           </button>
@@ -94,7 +94,7 @@ export default function AccountPage() {
 
       <button
         type="button"
-        className="self-start rounded-md border border-zinc-300 px-3 py-1.5 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+        className="btn-quiet self-start px-3 py-1.5 text-sm"
         onClick={async () => {
           await backend().auth.signOut();
           announceAuthChange();

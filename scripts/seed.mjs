@@ -64,6 +64,19 @@ if (publishResult.error) fail('drill publish dates', publishResult.error)
 console.log(`drills: ${drillResult.data.length} upserted (${approved.length} approved)`)
 
 const items = [setA, setB].flatMap((set) => set.items.map((item) => assessmentRow(set, item)))
-const itemResult = await backend.from('assessment_items').upsert(items, { onConflict: 'slug' }).select('slug')
-if (itemResult.error) fail('assessment items', itemResult.error)
-console.log(`assessment items: ${itemResult.data.length} upserted`)
+const itemTable = () => backend.from('assessment_items')
+const stored = await itemTable().select('slug, position')
+if (stored.error) fail('assessment items', stored.error)
+const wanted = new Map(items.map((i) => [i.slug, i.position]))
+// Each set's positions are unique, so when questions move, first park the moved ones out of the way.
+for (const { slug } of stored.data.filter((r) => wanted.has(r.slug) && wanted.get(r.slug) !== r.position)) {
+  const parked = await itemTable().update({ position: wanted.get(slug) + 10 }).eq('slug', slug)
+  if (parked.error) fail(`assessment item ${slug} (moving it)`, parked.error)
+}
+// One request each: together they pass 8 KB, which a firewall may refuse in one body, and if a question's
+// text is blocked, the error names it.
+for (const item of items) {
+  const { error } = await itemTable().upsert(item, { onConflict: 'slug' })
+  if (error) fail(`assessment item ${item.slug}`, error)
+}
+console.log(`assessment items: ${items.length} upserted`)

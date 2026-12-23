@@ -49,7 +49,7 @@ export default function PrivacyPage() {
         <h2 className="text-lg font-semibold">Deleting your data</h2>
         <p>
           To have your account and everything linked to it deleted, contact the maintainer through the{" "}
-          <a href="https://github.com/sarah-chowdhury4/agent-drills" className="underline" target="_blank" rel="noopener noreferrer">
+          <a href="https://github.com/sarah-chowdhury4/agent-drills" className="link" target="_blank" rel="noopener noreferrer">
             project&apos;s GitHub page
           </a>
           . Please don&apos;t post your email address in a public issue; ask for a private contact instead.
@@ -57,7 +57,7 @@ export default function PrivacyPage() {
       </section>
 
       <p>
-        <Link href="/" className="underline underline-offset-4">
+        <Link href="/" className="link">
           Back to AgentDrills
         </Link>
       </p>

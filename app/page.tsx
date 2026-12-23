@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { StudyLink } from "./study/study-link";
 
 export default function Home() {
   return (
@@ -14,20 +15,14 @@ export default function Home() {
         have done. All data in the drills is fake.
       </p>
       <div className="flex flex-wrap gap-3">
-        <Link href="/try" className="rounded-md bg-zinc-900 px-5 py-2.5 text-white dark:bg-zinc-100 dark:text-zinc-900">
+        <Link href="/try" className="btn px-5 py-2.5">
           Try a drill, no account needed
         </Link>
-        <Link href="/drills" className="rounded-md border border-zinc-400 px-5 py-2.5 dark:border-zinc-600">
+        <Link href="/drills" className="btn-quiet px-5 py-2.5">
           All drills
         </Link>
       </div>
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">
-        Invited to the study?{" "}
-        <Link href="/study" className="underline underline-offset-4">
-          Start it here
-        </Link>{" "}
-        (about 12 minutes).
-      </p>
+      <StudyLink />
     </main>
   );
 }

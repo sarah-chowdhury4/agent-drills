@@ -274,7 +274,7 @@ function Consent({ busy, offerLong, onStart }: { busy: boolean; offerLong: boole
           <li>We also record what you do in the drills, such as opening a file, reading the explanation or opening an article, and whether you play more drills after the study.</li>
           <li>Results are reported only as totals and medians across everyone. Nobody is named.</li>
           <li>The questions give no feedback; the drills do. Take your time: there&apos;s no penalty for it.</li>
-          <li>Taking part is voluntary. You can stop at any time, and ask the person who invited you to have your answers deleted.</li>
+          <li>Taking part is voluntary. You can stop at any time.</li>
           <li>Every file is made up. Nothing you see is real or runs on your computer.</li>
         </ul>
       </section>

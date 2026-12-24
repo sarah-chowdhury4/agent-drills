@@ -1,6 +1,7 @@
 "use client";
 
 import { createClient } from "@aws-amplifygen3/backend-client-js";
+import { retryFetch } from "./retry-fetch";
 
 type Backend = ReturnType<typeof createClient>;
 
@@ -14,7 +15,7 @@ export function backend(): Backend {
       throw new Error("The backend key is missing. Start the app with `aws amplifygen3 local run`.");
     }
     // Through the site's own address, not the backend's: see app/backend/[...path]/route.ts.
-    client = createClient(`${window.location.origin}/backend`, key);
+    client = createClient(`${window.location.origin}/backend`, key, { global: { fetch: retryFetch } });
   }
   return client;
 }

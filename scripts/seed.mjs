@@ -43,16 +43,14 @@ if (toolResult.error) fail('tools', toolResult.error)
 console.log(`tools: ${toolResult.data.length} upserted`)
 
 const split = files.map(({ drill }) => splitDrill(drill))
-const drillResult = await backend
-  .from('drills')
-  .upsert(split.map((s) => s.row), { onConflict: 'slug' })
-  .select('id, slug')
-if (drillResult.error) fail('drills', drillResult.error)
-const idBySlug = new Map(drillResult.data.map((d) => [d.slug, d.id]))
-
-const solutions = split.map((s) => ({ drill_id: idBySlug.get(s.row.slug), solution: s.solution }))
-const solutionResult = await backend.from('drill_solutions').upsert(solutions, { onConflict: 'drill_id' })
-if (solutionResult.error) fail('drill solutions', solutionResult.error)
+// Drills and questions go one per request. A deployed backend's firewall refuses text that looks like an
+// attack (a ../ path, for example), and this way the error names the drill or question to reword.
+for (const { row, solution } of split) {
+  const { data, error } = await backend.from('drills').upsert(row, { onConflict: 'slug' }).select('id').single()
+  if (error) fail(`drill ${row.slug}`, error)
+  const saved = await backend.from('drill_solutions').upsert({ drill_id: data.id, solution }, { onConflict: 'drill_id' })
+  if (saved.error) fail(`drill ${row.slug} (its solution)`, saved.error)
+}
 
 const approved = split.filter((s) => s.row.status === 'approved').map((s) => s.row.slug)
 const publishResult = await backend
@@ -61,7 +59,7 @@ const publishResult = await backend
   .in('slug', approved)
   .is('published_at', null)
 if (publishResult.error) fail('drill publish dates', publishResult.error)
-console.log(`drills: ${drillResult.data.length} upserted (${approved.length} approved)`)
+console.log(`drills: ${split.length} upserted (${approved.length} approved)`)
 
 const items = [setA, setB].flatMap((set) => set.items.map((item) => assessmentRow(set, item)))
 const itemTable = () => backend.from('assessment_items')
@@ -73,8 +71,6 @@ for (const { slug } of stored.data.filter((r) => wanted.has(r.slug) && wanted.ge
   const parked = await itemTable().update({ position: wanted.get(slug) + 10 }).eq('slug', slug)
   if (parked.error) fail(`assessment item ${slug} (moving it)`, parked.error)
 }
-// One request each: together they pass 8 KB, which a firewall may refuse in one body, and if a question's
-// text is blocked, the error names it.
 for (const item of items) {
   const { error } = await itemTable().upsert(item, { onConflict: 'slug' })
   if (error) fail(`assessment item ${item.slug}`, error)

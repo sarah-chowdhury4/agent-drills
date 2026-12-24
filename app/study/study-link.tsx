@@ -24,7 +24,7 @@ export function StudyLink() {
       <Link href="/study" className="link">
         Start it here
       </Link>{" "}
-      (about 15 minutes).
+      (15 or 25 minutes, you choose).
     </p>
   );
 }

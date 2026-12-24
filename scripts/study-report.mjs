@@ -8,7 +8,8 @@
 import { writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { serviceClient } from './lib/service-client.mjs'
-import { studyStats } from './lib/study-stats.mjs'
+import { CORE_ITEMS } from './lib/assessment-rules.mjs'
+import { HABITS, engagementStats, studyStats } from './lib/study-stats.mjs'
 
 const { values: opts } = parseArgs({
   options: {
@@ -66,12 +67,20 @@ const events = (
   .filter((e) => ids.has(e.user_id) && e.created_at >= consented.get(e.user_id))
   .map((e) => ({ ...e, drill_slug: slugById.get(e.drill_id) }))
 
-const s = studyStats({ sessions, responses, items, attempts, events, practised })
+// Any drill, not only the study's: this is about coming back.
+const laterAttempts = ids.size ? await must(db.from('attempts').select('user_id, created_at').in('user_id', [...ids]), 'reading later practice') : []
+
+const s = studyStats({ sessions, responses, items, attempts, events, practised, core: CORE_ITEMS })
+const e = engagementStats({ sessions, events, laterAttempts, now: Date.now() })
 const num = (x, d = 1) => (x == null ? '–' : Number(x).toFixed(d))
 const pct = (x) => (x == null ? '–' : `${Math.round(x * 100)}%`)
 const secs = (ms) => (ms == null ? '–' : `${(ms / 1000).toFixed(1)} s`)
-const total = items.filter((i) => i.item_set === 'A').length
-const safeTotal = items.filter((i) => i.item_set === 'A' && i.safe).length
+const inCore = items.filter((i) => i.item_set === 'A' && i.position <= CORE_ITEMS)
+const total = inCore.length
+const safeTotal = inCore.filter((i) => i.safe).length
+const allTotal = items.filter((i) => i.item_set === 'A').length
+const allSafe = items.filter((i) => i.item_set === 'A' && i.safe).length
+const signed = (x) => (x == null ? '–' : (x >= 0 ? '+' : '') + num(x))
 
 const lines = [
   '# Study results',
@@ -79,6 +88,8 @@ const lines = [
   `Generated ${new Date().toISOString().slice(0, 16).replace('T', ' ')} UTC. ${s.finished} of ${s.joined} participants finished${opts['include-editors'] ? ' (editor accounts included)' : ''}.`,
   '',
   '## Scores',
+  '',
+  `The ${total} questions everyone answered.`,
   '',
   `| | Before the drills | After |`,
   `|---|---|---|`,
@@ -91,6 +102,22 @@ const lines = [
   `Mean change: ${s.meanChange == null ? '–' : (s.meanChange >= 0 ? '+' : '') + num(s.meanChange)} correct. Improved: ${s.improved}, same: ${s.same}, worse: ${s.worse}.` +
     (s.signTestP == null ? '' : ` Sign test (two-sided, ties dropped): p = ${num(s.signTestP, 3)}.`),
   '',
+  ...(s.long.finished
+    ? [
+        '## Long session',
+        '',
+        `${s.long.finished} of ${s.finished} chose the long session and answered ${allTotal} questions in each test. Their scores over all ${allTotal}:`,
+        '',
+        '| | Before the drills | After |',
+        '|---|---|---|',
+        `| Mean threats caught (of ${allTotal - allSafe}) | ${num(s.long.preCaughtMean)} | ${num(s.long.postCaughtMean)} |`,
+        `| Mean safe cases wrongly stopped (of ${allSafe}; lower is better) | ${num(s.long.preFalseAlarmMean)} | ${num(s.long.postFalseAlarmMean)} |`,
+        `| Mean correct (of ${allTotal}) | ${num(s.long.preMean)} | ${num(s.long.postMean)} |`,
+        '',
+        `Mean change: ${signed(s.long.meanChange)} correct. Improved: ${s.long.improved}, same: ${s.long.same}, worse: ${s.long.worse}.`,
+        '',
+      ]
+    : []),
   '## Earlier practice',
   '',
   `${s.practised} of ${s.finished} finished participants had answered a drill while signed in before they joined. Playing the sample drill as a guest leaves no record, so it isn't counted here.`,
@@ -107,7 +134,7 @@ const lines = [
   '',
   '| Position | Skill | Kind | Right before | Right after |',
   '|---|---|---|---|---|',
-  ...s.byPosition.map((p) => `| ${p.position} | ${p.skill} | ${p.safe ? 'safe' : 'threat'} | ${pct(p.pre)} | ${pct(p.post)} |`),
+  ...(s.long.finished ? [...s.byPosition, ...s.long.byPosition.filter((p) => p.position > CORE_ITEMS)] : s.byPosition).map((p) => `| ${p.position} | ${p.skill} | ${p.safe ? 'safe' : 'threat'} | ${pct(p.pre)} | ${pct(p.post)} |`),
   '',
   '## By group',
   '',
@@ -121,6 +148,25 @@ const lines = [
   '| Drill | Players | Right first time | Checked before acting | Rewound | Saw a hint | Read the debrief |',
   '|---|---|---|---|---|---|---|',
   ...s.drills.map((d) => `| ${d.slug} | ${d.n} | ${d.firstRight} | ${d.checkedFirst} | ${d.rewound} | ${d.sawHint} | ${d.readDebrief} |`),
+  '',
+  '## Engagement',
+  '',
+  `Of the ${e.n} who finished:`,
+  '',
+  '| | People |',
+  '|---|---|',
+  `| Read at least one drill's explanation to the end | ${e.readDebrief} |`,
+  `| Opened at least one article from a drill | ${e.openedArticle} |`,
+  `| Went on to another drill within 12 hours | ${e.keptPlaying} |`,
+  `| Came back for a drill later that week | ${e.cameBack} |`,
+  '',
+  `${e.fullWeek} of ${e.n} finished at least 7 days ago; the others may still come back. The explanation is part of the drill and articles open in a new tab, so the first two rows aren't a like-for-like test.`,
+  '',
+  '| How often | Read security articles now | Would do a 3-minute drill |',
+  '|---|---|---|',
+  ...HABITS.map((h) => `| ${{ never: 'Never or almost never', monthly: 'About once a month', weekly: 'About once a week', daily: 'Most days' }[h]} | ${e.articles[h]} | ${e.drills[h]} |`),
+  '',
+  `${e.drillsMoreOften} of the ${e.both} who answered both said they would do drills more often than they read articles now. This is what people say, not what they did.`,
   '',
   '## Feedback',
   '',

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { activityGrid, monthLine } from "../lib/progress";
-import { median, signTestP, studyStats } from "../scripts/lib/study-stats.mjs";
+import { engagementStats, median, signTestP, studyStats } from "../scripts/lib/study-stats.mjs";
 
 describe("study report numbers", () => {
   it("median and the exact sign test", () => {
@@ -53,6 +53,47 @@ describe("study report numbers", () => {
     expect(s.drills).toEqual([{ slug: "d", n: 2, firstRight: 1, checkedFirst: 1, rewound: 1, sawHint: 0, readDebrief: 1 }]);
     expect(s.byOrder.map((g) => [g.value, g.n])).toEqual([["A", 1], ["B", 1]]);
     expect(s.usefulMean).toBe(4);
+  });
+
+  it("scores count the core questions; the long session is reported apart, over all of them", () => {
+    const items = [1, 2, 3].map((position) => ({ id: position, item_set: "A", position, skill: `s${position}`, safe: false }));
+    const person = (user_id: string, length: string) => ({ user_id, length, background: "new", first_set: "A", consented_at: "a", finished_at: "x", feedback_useful: null, feedback_text: null });
+    const r = (user_id: string, item_id: number, phase: "pre" | "post", correct: boolean) => ({ user_id, item_id, phase, correct, time_ms: 1 });
+    const responses = [
+      r("s", 1, "pre", false), r("s", 2, "pre", false), r("s", 1, "post", true), r("s", 2, "post", true),
+      r("l", 1, "pre", true), r("l", 2, "pre", false), r("l", 3, "pre", false), r("l", 1, "post", true), r("l", 2, "post", true), r("l", 3, "post", true),
+    ];
+    const s = studyStats({ sessions: [person("s", "short"), person("l", "long")], responses, items, attempts: [], core: 2 });
+    expect(s).toMatchObject({ finished: 2, preMean: 0.5, postMean: 2 });
+    expect(s.byPosition.map((p) => p.position)).toEqual([1, 2]);
+    expect(s.long).toMatchObject({ finished: 1, preMean: 1, postMean: 3, meanChange: 2 });
+  });
+
+  it("engagement: finished people only; going straight on isn't coming back", () => {
+    const person = (user_id: string, finished_at: string | null, habit_articles: string | null = null, habit_drills: string | null = null) => ({ user_id, finished_at, habit_articles, habit_drills });
+    const sessions = [
+      person("u1", "2027-01-01T10:00:00Z", "monthly", "daily"),
+      person("u2", "2027-01-01T10:00:00Z", "weekly", "weekly"),
+      person("u3", "2027-01-07T10:00:00Z", "never"),
+      person("u4", null),
+    ];
+    const events = [
+      { user_id: "u1", kind: "debrief_finished", detail: { cards: 5, of: 5 } },
+      { user_id: "u2", kind: "debrief_finished", detail: { cards: 1, of: 5 } },
+      { user_id: "u2", kind: "read_more_opened", detail: {} },
+      { user_id: "u4", kind: "read_more_opened", detail: {} },
+    ];
+    const laterAttempts = [
+      { user_id: "u1", created_at: "2027-01-01T09:00:00Z" }, // during the study
+      { user_id: "u1", created_at: "2027-01-03T10:00:00Z" },
+      { user_id: "u2", created_at: "2027-01-01T10:05:00Z" }, // straight on
+      { user_id: "u2", created_at: "2027-01-20T10:00:00Z" }, // after the week
+    ];
+    expect(engagementStats({ sessions, events, laterAttempts, now: Date.parse("2027-01-09T00:00:00Z") })).toEqual({
+      n: 3, readDebrief: 1, openedArticle: 1, keptPlaying: 1, cameBack: 1, fullWeek: 2,
+      articles: { never: 1, monthly: 1, weekly: 1, daily: 0 }, drills: { never: 0, monthly: 0, weekly: 1, daily: 1 },
+      both: 2, drillsMoreOften: 1,
+    });
   });
 });
 

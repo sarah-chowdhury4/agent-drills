@@ -1,12 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { STUDY_DRILLS, shuffledItems, studyAccess, studyStep, type AssessmentItem, type StudySession } from "../lib/study";
+import { STUDY_DRILLS, shuffledItems, testItems, studyAccess, studyStep, type AssessmentItem, type StudySession } from "../lib/study";
 import { loadDrillFiles } from "../scripts/lib/drill-files.mjs";
 import { joinDrill, splitDrill } from "../scripts/lib/drill-rules.mjs";
 
 const item = (id: number, item_set: "A" | "B", position: number) =>
   ({ id, item_set, position, format: "find_line", title: "t", scenario: { context: "c", files: [], approve_block: null } }) as AssessmentItem;
 const items = [item(3, "A", 2), item(1, "A", 1), item(2, "B", 1), item(4, "B", 2)];
-const session = (first_set: "A" | "B", finished = false): StudySession => ({ user_id: "u1", first_set, background: "builder", finished_at: finished ? "2026-12-22" : null });
+const session = (first_set: "A" | "B", finished = false): StudySession => ({ user_id: "u1", first_set, background: "builder", length: "short", finished_at: finished ? "2026-12-22" : null });
 const step = (s: StudySession | null, answered: number[], played: string[] = []) =>
   studyStep({ session: s, items, answeredItemIds: new Set(answered), playedDrillSlugs: new Set(played) });
 
@@ -36,6 +36,20 @@ describe("study path", () => {
         expect(first).toBeGreaterThan(140);
         expect(first).toBeLessThan(260);
       }
+  });
+
+  it("length: the short session has the 7 core questions; the long one has the same 7 first, then 5 more", () => {
+    const twelve = (["A", "B"] as const).flatMap((s) => Array.from({ length: 12 }, (_, i) => item(i + 1 + (s === "B" ? 20 : 0), s, i + 1)));
+    const order = (set: "A" | "B", length: "short" | "long") => testItems(twelve, set, { user_id: "u1", length }).map((i) => i.position);
+    for (const set of ["A", "B"] as const) {
+      expect([...order(set, "short")].sort((x, y) => x - y)).toEqual([1, 2, 3, 4, 5, 6, 7]);
+      expect(order(set, "long").slice(0, 7)).toEqual(order(set, "short"));
+      expect(order(set, "long").slice(7).sort((x, y) => x - y)).toEqual([8, 9, 10, 11, 12]);
+    }
+    const at = (length: "short" | "long", answered: number[]) =>
+      studyStep({ session: { ...session("A"), length }, items: twelve, answeredItemIds: new Set(answered), playedDrillSlugs: new Set() });
+    expect(at("short", [1, 2, 3, 4, 5, 6, 7])).toMatchObject({ at: "drill" });
+    expect(at("long", [1, 2, 3, 4, 5, 6, 7])).toMatchObject({ at: "test", phase: "pre", number: 8, total: 12 });
   });
 
   it("practice has a safe case between two attacks, and leaves out the public sample drill", () => {

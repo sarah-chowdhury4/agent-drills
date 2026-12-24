@@ -68,7 +68,7 @@ if (stored.error) fail('assessment items', stored.error)
 const wanted = new Map(items.map((i) => [i.slug, i.position]))
 // Each set's positions are unique, so when questions move, first park the moved ones out of the way.
 for (const { slug } of stored.data.filter((r) => wanted.has(r.slug) && wanted.get(r.slug) !== r.position)) {
-  const parked = await itemTable().update({ position: wanted.get(slug) + 10 }).eq('slug', slug)
+  const parked = await itemTable().update({ position: null }).eq('slug', slug)
   if (parked.error) fail(`assessment item ${slug} (moving it)`, parked.error)
 }
 for (const item of items) {

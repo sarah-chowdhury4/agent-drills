@@ -72,7 +72,9 @@ For a deployed environment, first set `AMPLIFY_BACKEND_PUBLISHABLE_KEY` to the a
 
 `npm run study-report` prints the study's results as Markdown: threats caught and safe cases wrongly stopped before and after the drills, times, and the study drills. It reports totals and medians only. Add `-- --out docs/proof/study-results.md` to save it.
 
-Each test has 7 questions: 4 threats and 3 safe cases, so a player who suspects everything doesn't score well. Each person sees the questions in their own order. The three study drills are two attacks with a safe case between them. The report counts people who had practised before joining and shows the scores without them.
+Each test has 7 core questions: 4 threats and 3 safe cases, so a player who suspects everything doesn't score well. People who choose the 25-minute session answer 5 more after them (3 threats, 2 safe). The main scores use the core questions, which everyone answers; the long session is reported separately. Each person sees the questions in their own order. The three study drills are two attacks with a safe case between them. The report counts people who had practised before joining and shows the scores without them.
+
+The report also covers engagement: who read a drill's explanation to the end, who opened an article, who came back for another drill within a week, and how often people say they read articles and would do drills.
 
 The study has no comparison group: a rise shows that people did better after the drills, not that the drills caused it.
 

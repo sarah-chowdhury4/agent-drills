@@ -25,8 +25,48 @@ export function signTestP(improved, worse) {
   return Math.min(1, (2 * tail) / 2 ** n)
 }
 
+const HOUR = 3600_000
+const DAY = 24 * HOUR
+export const HABITS = ['never', 'monthly', 'weekly', 'daily']
+
 /**
+ * Did people take the drills in, and did they come back? Finished participants only.
+ *   readDebrief    read at least one study drill's explanation to the last card
+ *   openedArticle  opened at least one Read more link from a study drill
+ *   cameBack       answered any drill from 12 hours to 7 days after finishing the study, so going
+ *                  straight on to more drills doesn't count as coming back
+ *   fullWeek       how many finished at least 7 days before `now`: the others may still come back
+ */
+export function engagementStats({ sessions, events, laterAttempts, now }) {
+  const finished = sessions.filter((s) => s.finished_at)
+  const ids = new Set(finished.map((s) => s.user_id))
+  const who = (test) => new Set(events.filter((e) => ids.has(e.user_id) && test(e)).map((e) => e.user_id)).size
+  const since = (s) => laterAttempts.filter((a) => a.user_id === s.user_id).map((a) => Date.parse(a.created_at) - Date.parse(s.finished_at))
+  const within = (from, to) => finished.filter((s) => since(s).some((ms) => ms >= from && ms <= to)).length
+  const count = (key) => Object.fromEntries(HABITS.map((h) => [h, finished.filter((s) => s[key] === h).length]))
+  const both = finished.filter((s) => s.habit_articles && s.habit_drills)
+  return {
+    n: finished.length,
+    readDebrief: who(readToEnd),
+    openedArticle: who((e) => e.kind === 'read_more_opened'),
+    keptPlaying: within(0, 12 * HOUR - 1),
+    cameBack: within(12 * HOUR, 7 * DAY),
+    fullWeek: finished.filter((s) => now - Date.parse(s.finished_at) >= 7 * DAY).length,
+    articles: count('habit_articles'),
+    drills: count('habit_drills'),
+    both: both.length,
+    drillsMoreOften: both.filter((s) => HABITS.indexOf(s.habit_drills) > HABITS.indexOf(s.habit_articles)).length,
+  }
+}
+
+/** Closed on an earlier card isn't read. Rows without `of` are from before it could be closed early. */
+const readToEnd = (e) => e.kind === 'debrief_finished' && (e.detail?.of == null || e.detail.cards >= e.detail.of)
+
+/**
+ * The scores count only the core questions (positions 1 to `core`), which everyone answered. `long`
+ * repeats them over every question, for people who chose the long session.
  * @param {object} rows
+ * @param {number} [rows.core]
  * @param {{user_id: string, background: string, first_set: string, consented_at: string, finished_at: string|null, feedback_useful: number|null, feedback_text: string|null}[]} rows.sessions
  * @param {{user_id: string, item_id: number, phase: 'pre'|'post', correct: boolean, time_ms: number}[]} rows.responses
  * @param {{id: number, item_set: string, position: number, skill: string, safe?: boolean}[]} rows.items
@@ -36,7 +76,18 @@ export function signTestP(improved, worse) {
  *   drill_events on the study drills, made after the participant joined
  * @param {Set<string>} [rows.practised] participants who answered any drill before they joined
  */
-export function studyStats({ sessions, responses, items, attempts, events = [], practised = new Set() }) {
+export function studyStats({ core = Infinity, ...rows }) {
+  const longSessions = rows.sessions.filter((s) => s.length === 'long')
+  const longIds = new Set(longSessions.map((s) => s.user_id))
+  const items = rows.items.filter((i) => i.position <= core)
+  const coreIds = new Set(items.map((i) => i.id))
+  return {
+    ...statsOver({ ...rows, items, responses: rows.responses.filter((r) => coreIds.has(r.item_id)) }),
+    long: statsOver({ ...rows, sessions: longSessions, responses: rows.responses.filter((r) => longIds.has(r.user_id)), attempts: [], events: [] }),
+  }
+}
+
+function statsOver({ sessions, responses, items, attempts, events = [], practised = new Set() }) {
   const finished = sessions.filter((s) => s.finished_at)
   const itemById = new Map(items.map((i) => [i.id, i]))
   const people = finished.map((s) => {
@@ -93,8 +144,7 @@ export function studyStats({ sessions, responses, items, attempts, events = [], 
     return {
       rewound: players('rewound'),
       sawHint: players('hint_shown'),
-      // Closed on an earlier card isn't read. Rows without `of` are from before it could be closed early.
-      readDebrief: players('debrief_finished', (e) => e.detail?.of == null || e.detail.cards >= e.detail.of),
+      readDebrief: players('debrief_finished', readToEnd),
       slug,
       n: firsts.length,
       firstRight: firsts.filter((a) => a.correct).length,

@@ -17,7 +17,29 @@ export const BACKGROUNDS: { value: Background; label: string }[] = [
   { value: "new", label: "I'm new to coding agents" },
 ];
 
-export type StudySession = { user_id: string; first_set: "A" | "B"; background: Background; finished_at: string | null };
+/**
+ * How long someone has. Everyone answers the same core questions (positions 1 to CORE_ITEMS) first in
+ * each test; the long session adds the rest after them, so the core results are comparable.
+ * The database applies the same limits (private.study_last_position).
+ */
+export type StudyLength = "short" | "long";
+export const CORE_ITEMS = 7;
+export const LAST_POSITION: Record<StudyLength, number> = { short: CORE_ITEMS, long: 12 };
+export const LENGTHS: { value: StudyLength; label: string }[] = [
+  { value: "short", label: `About 15 minutes: ${LAST_POSITION.short} questions, 3 drills, ${LAST_POSITION.short} questions` },
+  { value: "long", label: `About 25 minutes: ${LAST_POSITION.long} questions, 3 drills, ${LAST_POSITION.long} questions` },
+];
+
+/** The two habit questions at the end share one scale, so their answers can be compared. */
+export type Habit = "never" | "monthly" | "weekly" | "daily";
+export const HABITS: { value: Habit; label: string }[] = [
+  { value: "never", label: "Never or almost never" },
+  { value: "monthly", label: "About once a month" },
+  { value: "weekly", label: "About once a week" },
+  { value: "daily", label: "Most days" },
+];
+
+export type StudySession = { user_id: string; first_set: "A" | "B"; background: Background; length: StudyLength; finished_at: string | null };
 
 /** A test item as players read it: no answer column. */
 export type AssessmentItem = {
@@ -89,6 +111,12 @@ export function shuffledItems(items: AssessmentItem[], set: "A" | "B", userId: s
   return items.filter((i) => i.item_set === set).sort((a, b) => rank(a.position) - rank(b.position) || a.position - b.position);
 }
 
+/** One test's questions for this session: the core in the participant's own order, then the extra ones. */
+export function testItems(items: AssessmentItem[], set: "A" | "B", session: Pick<StudySession, "user_id" | "length">): AssessmentItem[] {
+  const own = shuffledItems(items, set, session.user_id).filter((i) => i.position <= LAST_POSITION[session.length]);
+  return [...own.filter((i) => i.position <= CORE_ITEMS), ...own.filter((i) => i.position > CORE_ITEMS)];
+}
+
 /** Where a participant is, from what the server has recorded. Pure, so it can be tested. */
 export function studyStep(input: {
   session: StudySession | null;
@@ -105,7 +133,7 @@ export function studyStep(input: {
       const drillIndex = STUDY_DRILLS.findIndex((slug) => !playedDrillSlugs.has(slug));
       if (drillIndex >= 0) return { at: "drill", slug: STUDY_DRILLS[drillIndex], number: drillIndex + 1, total: STUDY_DRILLS.length };
     }
-    const list = shuffledItems(items, set, session.user_id);
+    const list = testItems(items, set, session);
     const next = list.findIndex((i) => !answeredItemIds.has(i.id));
     if (next >= 0) return { at: "test", phase, item: list[next], number: next + 1, total: list.length };
   }

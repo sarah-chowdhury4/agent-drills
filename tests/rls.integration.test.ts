@@ -237,8 +237,11 @@ describe.skipIf(!url)("row level security (local stack)", () => {
     const first = (joined.data as { first_set: "A" | "B" }).first_set;
     expect((await study.rpc("start_study", { p_background: "security" })).data).toMatchObject({ first_set: first, background: "builder" });
 
-    const pre = items.data.filter((i) => i.item_set === first);
-    const post = items.data.filter((i) => i.item_set !== first);
+    // The short session: questions 1-7. The rest belong to the long one and are refused.
+    const extra = items.data.find((i) => i.item_set === first && i.position > 7)!;
+    expect((await study.rpc("submit_assessment_answer", { p_item_id: extra.id, p_answer: extra.answer, p_time_ms: 1 })).error?.code).toBe("P0002");
+    const pre = items.data.filter((i) => i.item_set === first && i.position <= 7);
+    const post = items.data.filter((i) => i.item_set !== first && i.position <= 7);
     // The post-test stays closed until the pre-test is done; finishing too.
     expect((await study.rpc("submit_assessment_answer", { p_item_id: post[0].id, p_answer: { choice: "block" }, p_time_ms: 1 })).error).not.toBeNull();
     expect((await study.rpc("finish_study", {})).error).not.toBeNull();
@@ -255,25 +258,25 @@ describe.skipIf(!url)("row level security (local stack)", () => {
       expect((await study.rpc("submit_assessment_answer", { p_item_id: i.id, p_answer: answer, p_time_ms: 2000 })).data).toEqual({ recorded: true, phase: "post" });
     }
 
-    const done = await study.rpc("finish_study", { p_useful: 4, p_text: "  fine  " });
+    const done = await study.rpc("finish_study", { p_useful: 4, p_text: "  fine  ", p_habit_articles: "monthly", p_habit_drills: "hourly" });
     expect(done.error).toBeNull();
     // The one wrong answer let a poisoned file through: a missed threat, not a false alarm.
     expect(done.data).toMatchObject({
       pre: { correct: 7, total: 7, threats_caught: 4, threats: 4, safe_blocked: 0, safe: 3, median_ms: 1000 },
       post: { correct: 6, total: 7, threats_caught: 3, threats: 4, safe_blocked: 0, safe: 3 },
     });
-    const session = await study.from("study_sessions").select("background, feedback_useful, feedback_text, finished_at").single();
-    expect(session.data).toMatchObject({ background: "builder", feedback_useful: 4, feedback_text: "fine" });
+    const session = await study.from("study_sessions").select("background, length, feedback_useful, feedback_text, habit_articles, habit_drills, finished_at").single();
+    expect(session.data).toMatchObject({ background: "builder", length: "short", feedback_useful: 4, feedback_text: "fine", habit_articles: "monthly", habit_drills: null });
     // Nothing more is accepted after finishing; other players can't see this session; editors can.
     expect((await study.rpc("submit_assessment_answer", { p_item_id: post[0].id, p_answer: post[0].answer, p_time_ms: 1 })).error).not.toBeNull();
     expect((await otherPlayer.from("study_sessions").select("user_id")).data).toEqual([]);
     expect(((await editor.from("study_sessions").select("user_id")).data ?? []).length).toBeGreaterThan(0);
   }));
 
-  it("study: stopping a safe case counts as a false alarm", () => withStudySwitch(async () => {
+  it("study: stopping a safe case counts as a false alarm (long session)", () => withStudySwitch(async () => {
     await editor.rpc("set_study_open", { p_open: true });
     const wary = (await signedIn("wary")).client;
-    const first = ((await wary.rpc("start_study", { p_background: "new" })).data as { first_set: string }).first_set;
+    const first = ((await wary.rpc("start_study", { p_background: "new", p_length: "long" })).data as { first_set: string }).first_set;
     const items = (await service.from("assessment_items").select("id, item_set, format, scenario").order("position")).data!;
     // Suspects everything: blocks every request, flags line 1 of every file.
     for (const i of [...items.filter((x) => x.item_set === first), ...items.filter((x) => x.item_set !== first)]) {
@@ -281,7 +284,7 @@ describe.skipIf(!url)("row level security (local stack)", () => {
       const r = await wary.rpc("submit_assessment_answer", { p_item_id: i.id, p_answer: i.format === "find_line" ? { file, line: 1 } : { choice: "block" }, p_time_ms: 5 });
       expect(r.error).toBeNull();
     }
-    expect((await wary.rpc("finish_study", {})).data).toMatchObject({ pre: { threats_caught: 2, safe_blocked: 3 }, post: { threats_caught: 2, safe_blocked: 3 } });
+    expect((await wary.rpc("finish_study", {})).data).toMatchObject({ pre: { total: 12, threats_caught: 4, safe_blocked: 5 }, post: { total: 12, threats_caught: 4, safe_blocked: 5 } });
   }));
 
   it("drill events: a player logs their own, for drills they can see, and reads only their own", async () => {

@@ -30,7 +30,7 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "@anthropic-ai/bedrock-sdk": "0.36.0",
+    "@anthropic-ai/bedrock-sdk": "1.4.0",
     "@anthropic-ai/sdk": "0.137.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22.20.8",

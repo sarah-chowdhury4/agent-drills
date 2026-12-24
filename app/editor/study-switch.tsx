@@ -38,8 +38,8 @@ export function StudySwitch() {
     setError(null);
     const at = open && closesAt ? new Date(closesAt) : null;
     try {
-      const { error } = await backend().rpc("set_study_open", { p_open: open, p_closes_at: at?.toISOString() ?? null });
-      if (error) setError(error.code === "22023" ? "Pick a closing time in the future." : "That didn't save. Try again.");
+      const { error, status } = await backend().rpc("set_study_open", { p_open: open, p_closes_at: at?.toISOString() ?? null });
+      if (error) setError(error.code === "22023" ? "Pick a closing time in the future." : `That didn't save. Try again. (Error ${error.code || status})`);
       else await refresh();
     } catch {
       setError("We couldn't reach the server. Try again.");

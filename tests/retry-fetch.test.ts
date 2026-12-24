@@ -2,13 +2,20 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { retryFetch } from "../lib/retry-fetch";
 
 const site = "https://site.example.com/backend";
-const answers = (...statuses: number[]) => {
-  const mock = vi.fn(async () => new Response(null, { status: statuses.length > 1 ? statuses.shift()! : statuses[0] }));
+const DRILL = `${site}/rest/rpc/submit_drill_answer`;
+
+/** Answers with each status in turn, then keeps giving the last one. */
+function answers(statuses: number[], { json = false, takesMs = 0 } = {}) {
+  const left = [...statuses];
+  const mock = vi.fn(async () => {
+    if (takesMs) await new Promise((r) => setTimeout(r, takesMs));
+    return new Response(null, { status: left.length > 1 ? left.shift()! : left[0], headers: json ? { "content-type": "application/json" } : {} });
+  });
   vi.stubGlobal("fetch", mock);
   return mock;
-};
+}
 
-async function send(url: string, method: string) {
+async function send(url: string, method = "POST") {
   const sent = retryFetch(url, { method, body: method === "POST" ? "{}" : undefined });
   await vi.runAllTimersAsync();
   return (await sent).status;
@@ -21,26 +28,34 @@ afterEach(() => {
 });
 
 describe("retryFetch", () => {
+  it.each([DRILL, `${site}/auth/sign-up/email`, `${site}/rest/rpc/set_study_open`])("sends %s again when the site was still starting", async (url) => {
+    const mock = answers([502, 200]);
+    expect(await send(url)).toBe(200);
+    expect(mock).toHaveBeenCalledTimes(2);
+  });
+  it.each([DRILL, `${site}/auth/sign-up/email`, `${site}/auth/email-otp/send-verification-otp`])("never repeats %s when the backend may have run it", async (url) => {
+    const unreachable = answers([502, 200], { json: true });
+    expect(await send(url)).toBe(502);
+    expect(unreachable).toHaveBeenCalledTimes(1);
+    const cutOff = answers([502, 200], { takesMs: 60_000 });
+    expect(await send(url)).toBe(502);
+    expect(cutOff).toHaveBeenCalledTimes(1);
+  });
   it.each([
     ["GET", `${site}/rest/drills?limit=1`],
-    ["POST", `${site}/rest/rpc/study_status`],
     ["POST", `${site}/rest/rpc/submit_assessment_answer`],
-  ])("sends %s %s again after a 502", async (method, url) => {
-    const mock = answers(502, 200);
+    ["POST", `${site}/rest/rpc/set_study_open`],
+  ])("repeats %s %s either way", async (method, url) => {
+    const mock = answers([502, 200], { json: true });
     expect(await send(url, method)).toBe(200);
     expect(mock).toHaveBeenCalledTimes(2);
   });
-  it.each([`${site}/rest/rpc/submit_drill_answer`, `${site}/auth/sign-up/email`, `${site}/auth/email-otp/send-verification-otp`])("never repeats %s", async (url) => {
-    const mock = answers(502, 200);
-    expect(await send(url, "POST")).toBe(502);
-    expect(mock).toHaveBeenCalledTimes(1);
-  });
-  it("gives up after three tries, and leaves other errors alone", async () => {
-    const down = answers(502);
-    expect(await send(`${site}/rest/drills`, "GET")).toBe(502);
-    expect(down).toHaveBeenCalledTimes(3);
-    const refused = answers(403);
-    expect(await send(`${site}/rest/drills`, "GET")).toBe(403);
+  it("gives up after four tries, and leaves other errors alone", async () => {
+    const down = answers([502]);
+    expect(await send(DRILL)).toBe(502);
+    expect(down).toHaveBeenCalledTimes(4);
+    const refused = answers([403]);
+    expect(await send(DRILL)).toBe(403);
     expect(refused).toHaveBeenCalledTimes(1);
   });
 });

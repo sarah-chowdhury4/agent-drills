@@ -143,7 +143,7 @@ npm run news                   # needs BEDROCK_MODEL_ID; about $0.02-0.07 a run
 
 ## How the Amplify skill was used
 
-See [docs/proof/](docs/proof/build-log.md).
+See [docs/proof/](docs/proof/README.md).
 
 ## Data sources
 

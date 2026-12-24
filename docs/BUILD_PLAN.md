@@ -6,7 +6,7 @@ This is the master build plan; there is no other copy. Start Claude Code in the 
 
 ## Context
 
-- **Contest:** AWS Builder Center "Amplify Your Ideas". Plan for submissions due Jan 15, 2027, 23:59 PT (the terms mention Jan 30; that's being confirmed). Judging (AI scoring plus human review, then AWS experts) runs until mid-February 2027, with winners announced the week of Feb 22. **The app must stay live and reachable at a public URL the whole time** (a pass/fail "ship gate").
+- **Contest:** AWS Builder Center "Amplify Your Ideas". Plan for submissions due Jan 15, 2027, 23:59 PT (the terms, updated Dec 9, say the same). Judging (AI scoring plus human review, then AWS experts) runs until mid-February 2027, with winners announced the week of Feb 22. **The app must stay live and reachable at a public URL the whole time** (a pass/fail "ship gate").
 - **Hard requirements (official terms):**
   - an Amplify front end, built on the **Amplify free tier** (Gen 3 Basic plan), live and publicly reachable by judges *and* an AI scoring system
   - the AWS Agent Toolkit with the Amplify skill **installed and used to build the app**

@@ -1,0 +1,35 @@
+Captured 2026-12-25. Home folder shortened to ~.
+
+$ aws --version
+aws-cli/2.43.7 Python/3.14.10 Windows/11
+
+$ aws agent-toolkit list-installed-skills
+{
+    "skills": [
+        {
+            "agent": "Universal (Codex, Devin, Gemini CLI, OpenCode, Windsurf)",
+            "name": "aws-amplify",
+            "path": "~/.agents/skills/aws-amplify/SKILL.md"
+        },
+        {
+            "agent": "Claude Code",
+            "name": "aws-amplify",
+            "path": "~/.claude/skills/aws-amplify/SKILL.md"
+        },
+        {
+            "agent": "Cursor",
+            "name": "aws-amplify",
+            "path": "~/.cursor/skills/aws-amplify/SKILL.md"
+        }
+    ]
+}
+
+
+$ aws agent-toolkit check-skill-updates
+{
+    "skills": []
+}
+
+Installed version, from ~/.claude/skills/aws-amplify/.aws-skill-metadata (file dated 2026-12-12 22:00 UTC+06:00)
+{"version": "v3"}
+

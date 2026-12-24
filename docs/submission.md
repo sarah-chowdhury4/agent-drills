@@ -6,7 +6,7 @@ Answers for the Amplify Your Ideas submission, ready to paste. Fill in every `TO
 
 | Requirement | Status | Where |
 |---|---|---|
-| AWS Agent Toolkit with the Amplify skill, installed and used to build the app | TODO | `docs/proof/` |
+| AWS Agent Toolkit with the Amplify skill, installed and used to build the app; the competition page asks for proof of both | Evidence collected; two screenshots to add | [docs/proof/](proof/README.md) |
 | Web app with an Amplify front end, on the Amplify free tier, live and public | TODO | LIVE-APP-URL |
 | Public GitHub repo with an OSI-approved licence and a README | TODO | https://github.com/sarah-chowdhury4/agent-drills |
 | Demo video under 3 minutes, competition named out loud, description starts with `#AWSAmplifyCompetition`, public | TODO | VIDEO-URL |
@@ -57,4 +57,4 @@ Amplify Basic plan: $0. Bedrock: TODO per month (from the generation logs).
 
 ## Proof the Amplify skill was used
 
-See `docs/proof/build-log.md` and the dated screenshots in `docs/proof/`.
+See [docs/proof/](proof/README.md): the install, the skill's use during the build, and the deployments.

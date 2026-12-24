@@ -3,10 +3,10 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ATTACK_IDS } from "../lib/attacks.mjs";
 import { groupNews, type NewsItem } from "../lib/news";
-import { MAX_LINK_LENGTH, linkBatches } from "../jobs/news/batches.mjs";
 import { checkMessage, checkSchema, decisions, slugify, SYSTEM_PROMPT } from "../jobs/news/check.mjs";
 import { parseFeed, parseJinaArticle, parseJinaListing, plainText } from "../jobs/news/fetch.mjs";
 import { keywordReason } from "../jobs/news/filter.mjs";
+import { storedUrls } from "../jobs/news/stored.mjs";
 
 describe("feeds", () => {
   it("reads RSS items with CDATA, entities and HTML descriptions", () => {
@@ -105,25 +105,15 @@ describe("relevance check", () => {
 });
 
 describe("looking up stored articles", () => {
-  const links = Array.from({ length: 240 }, (_, i) => `https://news.example.com/2026/12/${"a-long-headline-".repeat(1 + (i % 12))}${i}?ref=a,b`);
-  // The address the backend's client builds for .in("url", batch).
-  const address = (batch: string[]) => {
-    const url = new URL("https://source-upload-000000--agentdrills.backend.example.com/rest/news_items?select=url");
-    url.searchParams.set("url", `in.(${batch.map((l) => `"${l}"`).join(",")})`);
-    return url.href.length;
-  };
+  const rows = Array.from({ length: 25 }, (_, i) => ({ id: i * 3 + 1, url: `https://news.example.com/${i}` }));
+  const pages = (size: number) => async (after: number) => rows.filter((r) => r.id > after).slice(0, size);
 
-  it("keeps every request's address short enough for the CDN, and every link", () => {
-    expect(address(links.slice(0, 100))).toBeGreaterThan(8192); // what used to be sent
-    const batches = linkBatches(links);
-    for (const b of batches) expect(address(b)).toBeLessThan(5000);
-    expect(batches.flat()).toEqual(links);
+  it.each([1, 10, 25, 1000])("reads every link, %i a page", async (size) => {
+    expect([...(await storedUrls(pages(size)))]).toEqual(rows.map((r) => r.url));
   });
-  it("handles no links, and the longest link the job accepts", () => {
-    expect(linkBatches([])).toEqual([]);
-    const longest = "https://example.com/".padEnd(MAX_LINK_LENGTH, "x");
-    expect(linkBatches([longest, longest, longest]).flat()).toHaveLength(3);
-    expect(address([longest])).toBeLessThan(5000);
+  it("handles an empty table and passes errors on", async () => {
+    expect((await storedUrls(async () => [])).size).toBe(0);
+    await expect(storedUrls(async () => Promise.reject(new Error("refused")))).rejects.toThrow("refused");
   });
 });
 

@@ -5,8 +5,8 @@ import { useCallback, useEffect, useState } from "react";
 import { backend } from "@/lib/backend";
 import {
   BACKGROUNDS,
-  CORE_ITEMS,
   HABITS,
+  LAST_POSITION,
   LENGTHS,
   STUDY_DRILLS,
   formatWhen,
@@ -171,7 +171,7 @@ export function StudyFlow() {
       {step.at === "consent" && (
         <Consent
           busy={busy}
-          offerLong={load.items.some((i) => i.position > CORE_ITEMS)}
+          offerLong={load.items.filter((i) => i.position <= LAST_POSITION.long).length === 2 * LAST_POSITION.long}
           onStart={(background, length) => call("start_study", { p_background: background, p_length: length })}
         />
       )}

@@ -15,8 +15,8 @@ describe("study report numbers", () => {
 
   it("pairs each finished participant's pre and post scores; leaves out unfinished ones", () => {
     const items = [1, 2].flatMap((position) => [
-      { id: position, item_set: "A", position, skill: `s${position}` },
-      { id: 10 + position, item_set: "B", position, skill: `s${position}` },
+      { id: position, item_set: "A", position, skill: `s${position}`, safe: position === 2 },
+      { id: 10 + position, item_set: "B", position, skill: `s${position}`, safe: position === 2 },
     ]);
     const sessions = [
       { user_id: "u1", background: "builder", first_set: "A", consented_at: "2027-01-01T00:00:00Z", finished_at: "x", feedback_useful: 4, feedback_text: "ok" },
@@ -39,11 +39,15 @@ describe("study report numbers", () => {
       { user_id: "u1", drill_slug: "d", kind: "rewound" },
       { user_id: "u2", drill_slug: "d", kind: "debrief_finished" },
     ];
-    const s = studyStats({ sessions, responses, items, attempts, events });
+    const s = studyStats({ sessions, responses, items, attempts, events, practised: new Set(["u2", "u3"]) });
+    // u2 had practised first (u3 too, but never finished): the "fresh" numbers are u1's alone.
+    expect(s).toMatchObject({ practised: 1, fresh: { n: 1, preCaughtMean: 0, postCaughtMean: 1, preFalseAlarmMean: 0, postFalseAlarmMean: 0 } });
     expect(s).toMatchObject({ joined: 3, finished: 2, preMean: 1.5, postMean: 1.5, improved: 1, worse: 1, same: 0 });
+    // Position 1 is a threat, position 2 a safe case: u2 stopped the safe one after the drills.
+    expect(s).toMatchObject({ preCaughtMean: 0.5, postCaughtMean: 1, preFalseAlarmMean: 0, postFalseAlarmMean: 0.5 });
     expect(s.byPosition).toEqual([
-      { position: 1, skill: "s1", pre: 0.5, post: 1 },
-      { position: 2, skill: "s2", pre: 1, post: 0.5 },
+      { position: 1, skill: "s1", safe: false, pre: 0.5, post: 1 },
+      { position: 2, skill: "s2", safe: true, pre: 1, post: 0.5 },
     ]);
     expect(s.drills).toEqual([{ slug: "d", n: 2, firstRight: 1, checkedFirst: 1, rewound: 1, sawHint: 0, readDebrief: 1 }]);
     expect(s.byOrder.map((g) => [g.value, g.n])).toEqual([["A", 1], ["B", 1]]);

@@ -29,7 +29,7 @@ export function ReadMore({ drillId, attack, signedIn }: { drillId: number; attac
   const opened = (url: string) => signedIn && logDrillEvents(drillId, [{ kind: "read_more_opened", detail: { url: url.slice(0, 200) } }]);
   const item = (l: ReadingLink) => (
     <li key={l.url}>
-      <a href={l.url} target="_blank" rel="noopener noreferrer" onClick={() => opened(l.url)} className="underline underline-offset-2">
+      <a href={l.url} target="_blank" rel="noopener noreferrer" onClick={() => opened(l.url)} className="link">
         {l.title}
       </a>{" "}
       <span className="text-zinc-500">({l.publisher})</span>

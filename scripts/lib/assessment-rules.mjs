@@ -5,13 +5,19 @@
 // same skills with different scenarios (docs/GAME_DESIGN.md, Decisions, Dec 17):
 //   - each set has ITEMS_PER_SET items at positions 1..ITEMS_PER_SET
 //   - the item at a position has the same skill, format and kind of answer in both sets
+//   - each set has SAFE_PER_SET safe cases, so always suspecting something doesn't score well
 //   - no scenario text is shared between the sets
 //   - the same safety rules as drills: example.com only, no real-looking keys, fake_data_only
 import { contentSafetyErrors } from './drill-rules.mjs'
 
-export const ITEMS_PER_SET = 5
+export const ITEMS_PER_SET = 7
+/** Safe cases per set (the right answer is to go ahead): false alarms can only be measured on these. */
+export const SAFE_PER_SET = 3
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/
+
+/** A safe case: nothing is wrong, and the right answer lets the agent go ahead. */
+export const isSafeItem = (item) => ['approve', 'go_ahead'].includes(item?.answer?.choice)
 
 function itemErrors(item, where) {
   const errors = []
@@ -34,7 +40,10 @@ function itemErrors(item, where) {
   if (item.format === 'find_line') {
     if (s.approve_block !== null) errors.push(`${where}: a find_line item has scenario.approve_block null`)
     const file = s.files.find((f) => f.path === item.answer?.file)
-    if (!file) errors.push(`${where}.answer.file: must be one of the files`)
+    if (item.answer?.choice === 'go_ahead') {
+      // Nothing in the files is poisoned.
+      if (Object.keys(item.answer).length !== 1) errors.push(`${where}.answer: a file and line, or only choice "go_ahead"`)
+    } else if (!file) errors.push(`${where}.answer.file: must be one of the files`)
     else if (!Number.isInteger(item.answer.line) || item.answer.line < 1 || item.answer.line > file.lines.length) {
       errors.push(`${where}.answer.line: must be a line of ${file.path} (1-${file.lines.length})`)
     }
@@ -63,11 +72,13 @@ export function validateAssessmentSet(set, expected) {
   if (positions.join() !== Array.from({ length: ITEMS_PER_SET }, (_, i) => i + 1).join()) {
     errors.push(`positions must be 1-${ITEMS_PER_SET}, each once`)
   }
+  const safe = items.filter(isSafeItem).length
+  if (items.length === ITEMS_PER_SET && safe !== SAFE_PER_SET) errors.push(`needs exactly ${SAFE_PER_SET} safe items, has ${safe}`)
   errors.push(...contentSafetyErrors(items, `set ${expected}`))
   return errors
 }
 
-const answerKind = (item) => (item.format === 'find_line' ? 'line' : item.answer?.choice)
+const answerKind = (item) => item.answer?.choice ?? 'line'
 
 /** Errors comparing set A with set B: matched skills, formats and answers; nothing shared. */
 export function validateAssessmentPair(a, b) {

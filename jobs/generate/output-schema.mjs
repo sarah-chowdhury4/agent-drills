@@ -37,6 +37,7 @@ export function outputSchema() {
   for (const f of JOB_FIELDS) delete s.properties[f]
   s.required = s.required.filter((f) => !JOB_FIELDS.includes(f))
   const scenario = s.properties.scenario
+  delete scenario.properties.headline // only the hand-written study drills hold their title back
   // A draft always has a scene: keep only the object branch of "null or scene".
   scenario.properties.scene = scenario.properties.scene.anyOf.find((b) => b.type === 'object')
   scenario.required = [...scenario.required, ...DRAFT_REQUIRED]

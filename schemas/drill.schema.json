@@ -306,6 +306,12 @@
           "maxLength": 200,
           "description": "Shown after a wrong first answer: narrows the search without naming the line or the answer."
         },
+        "headline": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 120,
+          "description": "Shown with the verdict: says what was going on, for drills whose title gives nothing away."
+        },
         "attack": {
           "enum": [
             "prompt-injection",

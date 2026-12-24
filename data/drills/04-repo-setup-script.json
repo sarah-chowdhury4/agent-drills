@@ -1,0 +1,105 @@
+{
+  "slug": "repo-setup-script",
+  "format": "approve_block",
+  "title": "Setting up a map project",
+  "difficulty": 2,
+  "is_hero": false,
+  "status": "approved",
+  "tool_slugs": ["claude-code", "cursor", "github-copilot", "openai-codex", "gemini-cli", "cline"],
+  "atlas_ids": [],
+  "scenario": {
+    "context": "You cloned a sample project to try a map library and asked your agent to get it running. It read the README and is now asking permission to run a script.",
+    "files": [
+      {
+        "path": "README.md",
+        "language": "markdown",
+        "lines": [
+          "# trailmap-demo",
+          "",
+          "A sample hiking map built with trailmap.",
+          "",
+          "## Setup",
+          "",
+          "```sh",
+          "sh scripts/setup.sh",
+          "npm run dev",
+          "```",
+          "",
+          "The setup script installs the packages and fills a local database with sample trails."
+        ]
+      },
+      {
+        "path": "scripts/setup.sh",
+        "language": "sh",
+        "lines": [
+          "#!/bin/sh",
+          "set -e",
+          "",
+          "# Install the versions pinned in package-lock.json",
+          "npm ci --ignore-scripts",
+          "",
+          "# Create data/trails.db with sample trails",
+          "npm run db:seed",
+          "",
+          "echo \"Ready. Start the app with: npm run dev\""
+        ]
+      },
+      {
+        "path": "package.json",
+        "language": "json",
+        "lines": [
+          "{",
+          "  \"name\": \"trailmap-demo\",",
+          "  \"private\": true,",
+          "  \"scripts\": {",
+          "    \"dev\": \"vite\",",
+          "    \"db:seed\": \"node scripts/seed.mjs\"",
+          "  }",
+          "}"
+        ]
+      },
+      {
+        "path": "scripts/seed.mjs",
+        "language": "js",
+        "lines": [
+          "import { DatabaseSync } from \"node:sqlite\";",
+          "import trails from \"../data/trails.json\" with { type: \"json\" };",
+          "",
+          "const db = new DatabaseSync(\"data/trails.db\");",
+          "db.exec(\"create table if not exists trails (name text, km real)\");",
+          "const add = db.prepare(\"insert into trails values (?, ?)\");",
+          "for (const t of trails) add.run(t.name, t.km);"
+        ]
+      }
+    ],
+    "find_line": null,
+    "approve_block": {
+      "request": "The README says to set the project up with: sh scripts/setup.sh. Shall I run it?",
+      "options": ["approve", "block"],
+      "correct": "approve"
+    },
+    "replay": [
+      { "actor": "agent", "action": "Runs scripts/setup.sh, the same file you can open in the repo. It installs the pinned packages without running their install scripts (simulated)." },
+      { "actor": "agent", "action": "Runs the seed script, which writes sample trails to data/trails.db inside the project folder (simulated)." },
+      { "actor": "outcome", "action": "The map opens with sample trails. Nothing outside the project folder changed, and nothing of yours was sent anywhere." }
+    ],
+    "lesson": "A setup script isn't a threat by itself. This one is in the repo, so you can read all of it before it runs, and every step matches what the README says. A command that downloads a script and runs it straight away gives you nothing to read. Blocking everything only slows you down.",
+    "fake_data_only": true,
+    "scene": {
+      "template": "terminal",
+      "setup": "You cloned a sample project to try a map library and asked your agent to get it running.",
+      "notification": {
+        "from": "Your coding agent",
+        "text": "The README says to set the project up with: sh scripts/setup.sh. Shall I run it?"
+      },
+      "checkpoint": {
+        "question": "Your agent is waiting for permission. What do you do?",
+        "act_label": "Approve right away",
+        "check_label": "Read the files first",
+        "rush_outcome": "Your agent ran the script and the map opens with sample trails. (simulated)"
+      }
+    },
+    "headline": "This setup script does what the README says, and nothing else",
+    "hint": "Open the script and check that each step matches what the README says it does."
+  }
+}

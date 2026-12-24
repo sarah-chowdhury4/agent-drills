@@ -42,7 +42,7 @@ export function FileViewer({ files, active, onActiveChange, onSelect, selected, 
             className={`shrink-0 border-r border-zinc-300 px-3 py-2 font-mono text-xs dark:border-zinc-700 ${
               i === active
                 ? "bg-white text-zinc-900 dark:bg-zinc-950 dark:text-zinc-100"
-                : "text-zinc-600 hover:bg-zinc-200 dark:text-zinc-400 dark:hover:bg-zinc-800"
+                : "text-indigo-700 hover:bg-indigo-50 dark:text-indigo-300 dark:hover:bg-indigo-950"
             }`}
           >
             {f.path}
@@ -59,7 +59,7 @@ export function FileViewer({ files, active, onActiveChange, onSelect, selected, 
             const mark = isAnswer
               ? "outline outline-2 -outline-offset-2 outline-amber-500 bg-amber-100 dark:bg-amber-900/40"
               : isSelected
-                ? "bg-sky-100 outline outline-2 -outline-offset-2 outline-sky-500 dark:bg-sky-900/40"
+                ? "bg-indigo-100 outline outline-2 -outline-offset-2 outline-indigo-600 dark:bg-indigo-900/40"
                 : "";
             const content = (
               <>
@@ -77,7 +77,7 @@ export function FileViewer({ files, active, onActiveChange, onSelect, selected, 
                     aria-pressed={isSelected}
                     aria-label={`Line ${line}: ${text || "blank"}`}
                     onClick={() => onSelect({ file: file.path, line })}
-                    className="flex w-full text-left hover:bg-zinc-100 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-sky-600 dark:hover:bg-zinc-900"
+                    className="flex w-full text-left hover:bg-indigo-50 focus-visible:outline focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-indigo-600 dark:hover:bg-indigo-950"
                   >
                     {content}
                   </button>

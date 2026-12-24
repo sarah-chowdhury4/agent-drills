@@ -15,11 +15,11 @@ export function AccountMenu() {
   if (session.status === "signed-in") {
     return (
       <div className="flex items-center gap-3 text-sm">
-        <Link href="/profile" className="hover:underline">
+        <Link href="/profile" className="link-nav">
           Progress
         </Link>
         {session.role === "editor" && (
-          <Link href="/editor" className="hover:underline">
+          <Link href="/editor" className="link-nav">
             Review
           </Link>
         )}
@@ -28,16 +28,16 @@ export function AccountMenu() {
             Verify email
           </Link>
         )}
-        <Link href="/account" className="text-zinc-600 hover:underline sm:hidden dark:text-zinc-400">
+        <Link href="/account" className="link-nav sm:hidden">
           Account
         </Link>
-        <Link href="/account" className="hidden text-zinc-600 hover:underline sm:inline dark:text-zinc-400" title="Your account">
+        <Link href="/account" className="link-nav hidden sm:inline" title="Your account">
           {session.email}
           {session.role === "editor" ? " (editor)" : ""}
         </Link>
         <button
           type="button"
-          className="shrink-0 whitespace-nowrap rounded-md border border-zinc-300 px-3 py-1 hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900"
+          className="btn-quiet shrink-0 whitespace-nowrap px-3 py-1"
           onClick={async () => {
             await backend().auth.signOut();
             announceAuthChange();
@@ -50,7 +50,7 @@ export function AccountMenu() {
     );
   }
   return (
-    <Link href="/sign-in" className="rounded-md border border-zinc-300 px-3 py-1 text-sm hover:bg-zinc-100 dark:border-zinc-700 dark:hover:bg-zinc-900">
+    <Link href="/sign-in" className="btn-quiet px-3 py-1 text-sm">
       Sign in
     </Link>
   );

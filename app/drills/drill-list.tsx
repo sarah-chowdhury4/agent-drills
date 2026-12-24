@@ -73,10 +73,10 @@ export function DrillList() {
                 className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 hover:bg-zinc-50 dark:hover:bg-zinc-900"
               >
                 <span>
-                  <span className="font-medium">{d.title}</span>
+                  <span className="link-nav font-medium">{d.title}</span>
                   {d.is_hero && <span className="ml-2 rounded bg-zinc-200 px-1.5 py-0.5 text-xs dark:bg-zinc-800">sample</span>}
                   <span className="block text-xs text-zinc-500">
-                    {d.format === "find_line" ? "Find the poisoned line" : "Approve or block"} · difficulty {d.difficulty} of 5
+                    {d.format === "find_line" ? "Is a line poisoned?" : "Approve or block?"} · difficulty {d.difficulty} of 5
                   </span>
                 </span>
                 <span className="text-sm text-zinc-500">
@@ -94,7 +94,7 @@ export function DrillList() {
       {session.status !== "signed-in" && (
         <p className="rounded-lg border border-zinc-300 p-4 text-sm leading-6 dark:border-zinc-700">
           Without an account you can play the sample drill.{" "}
-          <Link href="/sign-in" className="underline">Sign in or create a free account</Link> to play every drill and track your progress.
+          <Link href="/sign-in" className="link">Sign in or create a free account</Link> to play every drill and track your progress.
         </p>
       )}
       {load.picked === null ? (
@@ -102,7 +102,7 @@ export function DrillList() {
       ) : load.picked.size === 0 ? (
         <>
           <p className="rounded-lg border border-zinc-300 p-4 text-sm leading-6 dark:border-zinc-700">
-            <Link href="/tools" className="font-medium underline">Pick the tools you use</Link> and drills about them will come first.
+            <Link href="/tools" className="link font-medium">Pick the tools you use</Link> and drills about them will come first.
           </p>
           {list(load.rows)}
         </>
@@ -111,7 +111,7 @@ export function DrillList() {
           <section className="space-y-2" aria-labelledby="for-you">
             <div className="flex flex-wrap items-baseline justify-between gap-2">
               <h2 id="for-you" className="font-semibold">For your tools</h2>
-              <Link href="/tools" className="text-sm underline underline-offset-4">Change your tools</Link>
+              <Link href="/tools" className="link text-sm">Change your tools</Link>
             </div>
             {groups.forYou.length ? list(groups.forYou) : <p className="text-sm text-zinc-500">No drills for your tools yet. New ones arrive every week.</p>}
           </section>

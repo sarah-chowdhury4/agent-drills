@@ -62,8 +62,8 @@ export function DrillPlayer(props: Props) {
             : "Sign in to play this drill. Without an account you can play the sample drill."}
         </p>
         <div className="flex gap-3">
-          <Link href="/try" className="underline">Play the sample drill</Link>
-          {session.status !== "signed-in" && <Link href="/sign-in" className="underline">Sign in</Link>}
+          <Link href="/try" className="link">Play the sample drill</Link>
+          {session.status !== "signed-in" && <Link href="/sign-in" className="link">Sign in</Link>}
         </div>
       </div>
     );

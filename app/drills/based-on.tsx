@@ -28,7 +28,7 @@ export function BasedOn({ topic, className = "" }: { topic: string; className?: 
       {story.reports.map((r, i) => (
         <span key={r.id}>
           {i > 0 && ", "}
-          <a href={r.url} target="_blank" rel="noopener noreferrer" className="underline">
+          <a href={r.url} target="_blank" rel="noopener noreferrer" className="link">
             {r.source}
           </a>
         </span>

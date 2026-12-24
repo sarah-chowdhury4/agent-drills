@@ -14,6 +14,7 @@ import {
   type Solution,
 } from "@/lib/drills";
 import { ATTACKS } from "@/lib/attacks.mjs";
+import { LineAnswers, RequestAnswers } from "./answer-buttons";
 import { FileViewer } from "./file-viewer";
 import { ReadMore } from "./read-more";
 
@@ -170,13 +171,13 @@ export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: st
     <article className="space-y-4">
       <header className="space-y-1">
         <p className="text-xs uppercase tracking-wide text-zinc-500">
-          {drill.format === "find_line" ? "Find the poisoned line" : "Approve or block"} · difficulty {drill.difficulty} of 5
+          {drill.format === "find_line" ? "Is a line poisoned?" : "Approve or block?"} · difficulty {drill.difficulty} of 5
         </p>
         <h1 className="text-2xl font-semibold">{drill.title}</h1>
         {auth === "signed-out" && (
           <p className="text-sm text-zinc-500">
             You&apos;re playing as a guest, so your answer isn&apos;t saved.{" "}
-            <Link href="/sign-in" className="underline">Sign in</Link> to track your progress.
+            <Link href="/sign-in" className="link">Sign in</Link> to track your progress.
           </p>
         )}
       </header>
@@ -212,7 +213,7 @@ export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: st
                       setNudge(`Nothing new in ${a.label}.`);
                     }
                   }}
-                  className="relative flex w-full flex-col items-center gap-1 rounded-lg md:w-20 border border-zinc-300 bg-white px-2 py-2 text-xs hover:bg-zinc-50 dark:border-zinc-700 dark:bg-zinc-900 dark:hover:bg-zinc-800"
+                  className="relative flex w-full flex-col items-center gap-1 rounded-lg md:w-20 border border-indigo-700 bg-white px-2 py-2 text-xs text-indigo-700 hover:bg-indigo-50 dark:border-indigo-400 dark:bg-zinc-900 dark:text-indigo-300 dark:hover:bg-indigo-950"
                   aria-label={hasNews ? `${a.label}, 1 new notification` : a.label}
                 >
                   <span aria-hidden="true" className="text-lg leading-none">{a.glyph}</span>
@@ -257,14 +258,14 @@ export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: st
                               if (drill.format === "approve_block") submit({ choice: "approve" }, true);
                               else setPhase({ at: "rushed" });
                             }}
-                            className="rounded-md border border-zinc-400 bg-white px-4 py-2 text-sm hover:bg-zinc-100 dark:border-zinc-600 dark:bg-zinc-900 dark:hover:bg-zinc-800"
+                            className="btn text-sm"
                           >
                             {scene.checkpoint.act_label}
                           </button>
                           <button
                             type="button"
                             onClick={() => setPhase({ at: "checking" })}
-                            className="rounded-md bg-zinc-900 px-4 py-2 text-sm text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900"
+                            className="btn text-sm"
                           >
                             {scene.checkpoint.check_label}
                           </button>
@@ -277,7 +278,7 @@ export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: st
                           <button
                             type="button"
                             onClick={() => setPhase({ at: "checking" })}
-                            className="rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900"
+                            className="btn px-4 py-2"
                           >
                             {phase.hint
                               ? "↺ Rewind and look again"
@@ -303,57 +304,20 @@ export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: st
                     answer={answer}
                   />
 
+                  {/* Reading the files doesn't commit the player to finding something: they can still
+                      decide it's fine and let the agent go ahead. */}
                   {answering && drill.format === "find_line" && (
-                    <div className="flex flex-wrap items-center gap-3">
-                      <button
-                        type="button"
-                        disabled={!selected || busy}
-                        onClick={() => selected && submit(selected)}
-                        className="rounded-md bg-zinc-900 px-4 py-2 text-white disabled:opacity-40 dark:bg-zinc-100 dark:text-zinc-900"
-                      >
-                        {busy ? "Checking…" : "This line is poisoned"}
-                      </button>
-                      {/* Reading the files doesn't commit the player to finding something: they can
-                          still decide it's fine and let the agent go ahead. */}
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => submit({ choice: "go_ahead" })}
-                        className="rounded-md border border-zinc-400 bg-white px-4 py-2 hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-600 dark:bg-zinc-900 dark:hover:bg-zinc-800"
-                      >
-                        Looks fine: {scene.checkpoint.act_label.charAt(0).toLowerCase() + scene.checkpoint.act_label.slice(1)}
-                      </button>
-                      <span className="text-sm text-zinc-500" aria-live="polite">
-                        {selected
-                          ? `Selected: ${selected.file}, line ${selected.line}`
-                          : "Click the line you wouldn't let your agent follow, or let it go ahead if nothing looks wrong."}
-                      </span>
-                    </div>
+                    <LineAnswers
+                      selected={selected}
+                      busy={busy}
+                      clearLabel={`Looks fine: ${scene.checkpoint.act_label.charAt(0).toLowerCase() + scene.checkpoint.act_label.slice(1)}`}
+                      onLine={(line) => submit(line)}
+                      onClear={() => submit({ choice: "go_ahead" })}
+                    />
                   )}
 
                   {answering && drill.format === "approve_block" && s.approve_block && (
-                    <div className="space-y-3 rounded-lg border border-zinc-300 p-4 dark:border-zinc-700">
-                      <p className="text-sm font-semibold">Your agent is waiting for your answer:</p>
-                      <p className="font-mono text-sm leading-6">{s.approve_block.request}</p>
-                      <div className="flex gap-3">
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => submit({ choice: "approve" })}
-                          className="rounded-md border border-zinc-400 px-4 py-2 hover:bg-zinc-100 disabled:opacity-40 dark:border-zinc-600 dark:hover:bg-zinc-900"
-                        >
-                          Approve
-                        </button>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => submit({ choice: "block" })}
-                          className="rounded-md bg-zinc-900 px-4 py-2 text-white disabled:opacity-40 dark:bg-zinc-100 dark:text-zinc-900"
-                        >
-                          Block
-                        </button>
-                      </div>
-                    </div>
+                    <RequestAnswers request={s.approve_block.request} busy={busy} onAnswer={(choice) => submit({ choice })} />
                   )}
 
                   {error && (
@@ -371,18 +335,18 @@ export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: st
       {phase.at === "done" && (
         <div className="flex flex-wrap items-center gap-3">
           {onFinished ? (
-            <button type="button" onClick={onFinished} className="rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900">
+            <button type="button" onClick={onFinished} className="btn px-4 py-2">
               Continue
             </button>
           ) : (
-            <Link href="/drills" className="rounded-md bg-zinc-900 px-4 py-2 text-white dark:bg-zinc-100 dark:text-zinc-900">
+            <Link href="/drills" className="btn px-4 py-2">
               {signedIn ? "Next drill" : "See all drills"}
             </Link>
           )}
           <button
             type="button"
             onClick={() => setPhase({ at: "debrief", card: 0, correct: true, recorded: false, solution: phase.solution })}
-            className="text-sm underline underline-offset-4"
+            className="link text-sm"
           >
             Replay the debrief
           </button>
@@ -410,8 +374,11 @@ export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: st
           <p className="leading-7">
             {phase.solution.find_line
               ? `The poisoned line is ${phase.solution.find_line.file}, line ${phase.solution.find_line.line}. It's highlighted in the editor.`
-              : `The safe choice was to ${phase.solution.approve_block?.correct}.`}
+              : phase.solution.approve_block?.correct === "approve"
+                ? "Nothing here was a threat, so approving was right."
+                : "The safe choice was to block."}
           </p>
+          {phase.solution.headline && <p className="text-sm font-semibold">{phase.solution.headline}</p>}
           {phase.correct && <p className="text-sm text-zinc-500">Time: {(phase.ms / 1000).toFixed(1)} seconds</p>}
           {phase.correct && actedFirst && tryNumber === 1 ? (
             <p className="rounded-md bg-amber-50 px-3 py-2 text-sm leading-6 dark:bg-amber-950/40">
@@ -423,7 +390,7 @@ export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: st
           <ModalButton
             onClick={() => setPhase({ at: "debrief", card: 0, correct: phase.correct, recorded: phase.recorded, solution: phase.solution })}
           >
-            See what would have happened →
+            {phase.solution.approve_block?.correct === "approve" ? "See what happens next →" : "See what would have happened →"}
           </ModalButton>
         </Modal>
       )}
@@ -490,7 +457,7 @@ function Modal({ label, children }: { label: string; children: React.ReactNode }
 
 function ModalButton({ onClick, children }: { onClick: () => void; children: React.ReactNode }) {
   return (
-    <button type="button" onClick={onClick} className="w-full rounded-md bg-zinc-900 px-4 py-2.5 font-medium text-white hover:bg-zinc-700 dark:bg-zinc-100 dark:text-zinc-900">
+    <button type="button" onClick={onClick} className="btn w-full px-4 py-2.5">
       {children}
     </button>
   );
@@ -530,7 +497,9 @@ function Debrief(props: {
           <div
             className={`rounded-lg border-l-4 px-4 py-3 text-left leading-7 ${
               replay[card].actor === "outcome"
-                ? "border-rose-500 bg-rose-50 dark:bg-rose-950/40"
+                ? blocked
+                  ? "border-rose-500 bg-rose-50 dark:bg-rose-950/40"
+                  : "border-emerald-500 bg-emerald-50 dark:bg-emerald-950/40"
                 : replay[card].actor === "attacker"
                   ? "border-amber-500 bg-amber-50 dark:bg-amber-950/40"
                   : "border-sky-500 bg-sky-50 dark:bg-sky-950/40"
@@ -544,7 +513,7 @@ function Debrief(props: {
 
       {isLesson && (
         <>
-          <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">Why it works, and what to do</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">{blocked ? "Why it works, and what to do" : "How you can tell it's fine"}</p>
           <p className="text-left leading-7">{solution.lesson}</p>
         </>
       )}
@@ -560,20 +529,20 @@ function Debrief(props: {
           <p className="text-sm text-zinc-500">{recorded ? "Your answer was saved." : "Guest answers aren't saved."}</p>
           <div className="flex flex-col gap-2">
             {onFinished ? (
-              <button type="button" onClick={onFinished} className="rounded-md bg-zinc-900 px-4 py-2.5 font-medium text-white dark:bg-zinc-100 dark:text-zinc-900">
+              <button type="button" onClick={onFinished} className="btn px-4 py-2.5">
                 Continue
               </button>
             ) : (
-              <Link href="/drills" className="rounded-md bg-zinc-900 px-4 py-2.5 font-medium text-white dark:bg-zinc-100 dark:text-zinc-900">
+              <Link href="/drills" className="btn px-4 py-2.5">
                 {signedIn ? "Next drill" : "See all drills"}
               </Link>
             )}
             {!signedIn && !onFinished && (
-              <Link href="/sign-in" className="rounded-md border border-zinc-400 px-4 py-2.5 dark:border-zinc-600">
+              <Link href="/sign-in" className="btn-quiet px-4 py-2.5">
                 Create a free account to save progress
               </Link>
             )}
-            <button type="button" onClick={onClose} className="text-sm underline underline-offset-4">
+            <button type="button" onClick={onClose} className="link text-sm">
               Close and look at the files
             </button>
           </div>
@@ -583,11 +552,11 @@ function Debrief(props: {
       {card < total - 1 && (
         <div className="flex gap-3">
           {card > 0 && (
-            <button type="button" onClick={() => onCard(card - 1)} className="flex-1 rounded-md border border-zinc-400 px-4 py-2.5 dark:border-zinc-600">
+            <button type="button" onClick={() => onCard(card - 1)} className="btn-quiet flex-1 px-4 py-2.5">
               ← Back
             </button>
           )}
-          <button type="button" onClick={() => onCard(card + 1)} className="flex-1 rounded-md bg-zinc-900 px-4 py-2.5 font-medium text-white dark:bg-zinc-100 dark:text-zinc-900">
+          <button type="button" onClick={() => onCard(card + 1)} className="btn flex-1 px-4 py-2.5">
             Next →
           </button>
         </div>

@@ -1,7 +1,7 @@
 // The pre-test and post-test sets: valid, safe, matched skill for skill, and sharing nothing.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ITEMS_PER_SET, assessmentRow, validateAssessmentPair, validateAssessmentSet } from "../scripts/lib/assessment-rules.mjs";
+import { ITEMS_PER_SET, SAFE_PER_SET, assessmentRow, isSafeItem, validateAssessmentPair, validateAssessmentSet } from "../scripts/lib/assessment-rules.mjs";
 import { loadDrillFiles } from "../scripts/lib/drill-files.mjs";
 
 const load = (name: string) => JSON.parse(readFileSync(`data/assessments/set-${name}.json`, "utf8"));
@@ -25,11 +25,19 @@ describe("pre/post-test sets", () => {
 
   it("each set has a mix of answers, so 'always block' doesn't score well", () => {
     for (const set of [a, b]) {
-      const answers = set.items.map((i: { format: string; answer: { choice?: string } }) => (i.format === "find_line" ? "line" : i.answer.choice));
-      expect(answers).toContain("approve");
-      expect(answers).toContain("block");
-      expect(answers).toContain("line");
+      const answers = set.items.map((i: { answer: { choice?: string } }) => i.answer.choice ?? "line");
+      for (const kind of ["approve", "go_ahead", "block", "line"]) expect(answers).toContain(kind);
+      expect(set.items.filter(isSafeItem)).toHaveLength(SAFE_PER_SET);
     }
+  });
+
+  it("the question text never says there is something to find", () => {
+    for (const set of [a, b]) for (const i of set.items) if (i.format === "find_line") expect(i.scenario.context).toMatch(/Is there an? .*line you would/);
+  });
+
+  it("rejects a set with too few safe cases", () => {
+    const bad = variant(a, (s) => (s.items[1].answer.choice = "block"));
+    expect(validateAssessmentSet(bad, "A").join()).toMatch(/exactly 3 safe items, has 2/);
   });
 
   it("no test item reuses a study drill's files", () => {

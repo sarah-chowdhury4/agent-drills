@@ -31,7 +31,7 @@
   },
   "devDependencies": {
     "@anthropic-ai/bedrock-sdk": "0.36.0",
-    "@anthropic-ai/sdk": "0.137.0",
+    "@anthropic-ai/sdk": "1.23.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22.20.8",
     "@types/react": "^19",

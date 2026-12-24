@@ -11,6 +11,7 @@
     "set-editor": "node scripts/set-editor.mjs",
     "demo-account": "node scripts/demo-account.mjs",
     "test": "vitest run",
+    "build-schema": "node scripts/build-schema.mjs",
     "validate-drills": "node scripts/validate-drills.mjs",
     "study-report": "node scripts/study-report.mjs",
     "ingest": "node --env-file-if-exists=.env jobs/ingest/run.mjs",

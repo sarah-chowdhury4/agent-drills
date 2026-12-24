@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { ATTACK_IDS } from "../lib/attacks.mjs";
 import { groupNews, type NewsItem } from "../lib/news";
+import { MAX_LINK_LENGTH, linkBatches } from "../jobs/news/batches.mjs";
 import { checkMessage, checkSchema, decisions, slugify, SYSTEM_PROMPT } from "../jobs/news/check.mjs";
 import { parseFeed, parseJinaArticle, parseJinaListing, plainText } from "../jobs/news/fetch.mjs";
 import { keywordReason } from "../jobs/news/filter.mjs";
@@ -100,6 +101,29 @@ describe("relevance check", () => {
     ]);
     expect(decisions("not json", 2)).toEqual([null, null]);
     expect(slugify("--Hello, World--")).toBe("hello-world");
+  });
+});
+
+describe("looking up stored articles", () => {
+  const links = Array.from({ length: 240 }, (_, i) => `https://news.example.com/2026/12/${"a-long-headline-".repeat(1 + (i % 12))}${i}?ref=a,b`);
+  // The address the backend's client builds for .in("url", batch).
+  const address = (batch: string[]) => {
+    const url = new URL("https://source-upload-000000--agentdrills.backend.example.com/rest/news_items?select=url");
+    url.searchParams.set("url", `in.(${batch.map((l) => `"${l}"`).join(",")})`);
+    return url.href.length;
+  };
+
+  it("keeps every request's address short enough for the CDN, and every link", () => {
+    expect(address(links.slice(0, 100))).toBeGreaterThan(8192); // what used to be sent
+    const batches = linkBatches(links);
+    for (const b of batches) expect(address(b)).toBeLessThan(5000);
+    expect(batches.flat()).toEqual(links);
+  });
+  it("handles no links, and the longest link the job accepts", () => {
+    expect(linkBatches([])).toEqual([]);
+    const longest = "https://example.com/".padEnd(MAX_LINK_LENGTH, "x");
+    expect(linkBatches([longest, longest, longest]).flat()).toHaveLength(3);
+    expect(address([longest])).toBeLessThan(5000);
   });
 });
 

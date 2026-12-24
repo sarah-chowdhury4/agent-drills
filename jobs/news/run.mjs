@@ -15,6 +15,7 @@ import { readFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { serviceClient } from '../../scripts/lib/service-client.mjs'
 import { addUsage, costUsd, pricesFor } from '../generate/cost.mjs'
+import { MAX_LINK_LENGTH, linkBatches } from './batches.mjs'
 import { BATCH_SIZE, SYSTEM_PROMPT, checkMessage, checkSchema, decisions, slugify } from './check.mjs'
 import { fetchJina, fetchText, parseFeed, parseJinaArticle, parseJinaListing } from './fetch.mjs'
 import { keywordReason } from './filter.mjs'
@@ -58,8 +59,8 @@ async function must(query, what) {
 
 async function knownUrls(urls) {
   const known = new Set()
-  for (let i = 0; i < urls.length; i += 100) {
-    for (const r of await must(db.from('news_items').select('url').in('url', urls.slice(i, i + 100)), 'reading known articles')) known.add(r.url)
+  for (const batch of linkBatches(urls)) {
+    for (const r of await must(db.from('news_items').select('url').in('url', batch), 'reading known articles')) known.add(r.url)
   }
   return known
 }
@@ -78,7 +79,7 @@ for (const src of sources) {
     if (src.feed) {
       items = parseFeed(await fetchText(src.feed))
     } else {
-      const links = parseJinaListing(await fetchJina(src.listing), src.link_pattern)
+      const links = parseJinaListing(await fetchJina(src.listing), src.link_pattern).filter((l) => l.url.length <= MAX_LINK_LENGTH)
       const known = dryRun ? new Set() : await knownUrls(links.map((l) => l.url))
       items = []
       for (const l of links.filter((x) => !known.has(x.url))) {
@@ -88,7 +89,7 @@ for (const src of sources) {
         items.push({ title: a.title || l.title, url: l.url, published: a.published, text: a.text })
       }
     }
-    const recent = items.filter((i) => !i.published || i.published.getTime() >= cutoff)
+    const recent = items.filter((i) => i.url.length <= MAX_LINK_LENGTH && (!i.published || i.published.getTime() >= cutoff))
     counts.fetched += recent.length
     for (const i of recent) fresh.push({ ...i, source: src.name })
     console.log(`  ${src.name}: ${recent.length} recent of ${items.length}`)

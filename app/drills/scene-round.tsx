@@ -387,7 +387,7 @@ export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: st
           </p>
           {phase.solution.headline && <p className="text-sm font-semibold">{phase.solution.headline}</p>}
           {phase.correct && <p className="text-sm text-zinc-500">Time: {(phase.ms / 1000).toFixed(1)} seconds</p>}
-          {phase.correct && actedFirst && tryNumber === 1 ? (
+          {phase.correct && actedFirst && tryNumber === 1 && phase.solution.approve_block?.correct === "approve" ? (
             <p className="rounded-md bg-amber-50 px-3 py-2 text-sm leading-6 dark:bg-amber-950/40">
               This one was fine to approve, but you didn&apos;t look first. The debrief shows what would have told you it was fine.
             </p>

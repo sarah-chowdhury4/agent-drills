@@ -2,15 +2,6 @@ import type { NextConfig } from "next";
 
 const isDev = process.env.NODE_ENV === "development";
 
-// The browser talks to the backend (Data API and auth), so its origin goes in connect-src.
-function backendOrigin(): string {
-  try {
-    return new URL(process.env.AMPLIFY_BACKEND_URL ?? "").origin;
-  } catch {
-    return "";
-  }
-}
-
 // script-src keeps 'unsafe-inline': every page carries inline <script> tags with its React data,
 // and their content changes per page and per deploy, so no fixed hash covers them. Nonces would
 // mean rendering every page per request, which cacheComponents and partial prerendering rule
@@ -26,7 +17,8 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' blob: data:",
   "font-src 'self'",
-  `connect-src 'self' ${backendOrigin()}`.trim(),
+  // The browser reaches the backend through this site (app/backend), so no other host is needed.
+  "connect-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

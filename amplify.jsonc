@@ -14,9 +14,13 @@
       // The name users see on sign-in pages and in auth email.
       "appName": "AgentDrills",
       // Keep this on in every auth block: without it, password sign-in is off.
-      // requireEmailVerification: a new account must click the emailed link before it can sign in,
+      // requireEmailVerification: a new account must enter the emailed code before it can sign in,
       // so nobody can sign up with an address they don't own (editor roles depend on this).
-      "emailAndPassword": { "enabled": true, "minPasswordLength": 10, "requireEmailVerification": true }
+      "emailAndPassword": { "enabled": true, "minPasswordLength": 10, "requireEmailVerification": true },
+      // The app emails a code itself (lib/email-codes.ts), so sign-up doesn't also send a link.
+      "emailVerification": { "sendOnSignUp": false },
+      // Codes for verifying an address and resetting a password. They never create an account.
+      "plugins": { "emailOtp": { "enabled": true, "otpLength": 6, "expiresIn": 600, "disableSignUp": true } }
     }
   }
 }

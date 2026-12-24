@@ -55,6 +55,8 @@ npm run validate-drills   # checks every drill against the schema and the safety
 
 Then open http://localhost:3000/try to play the sample drill without an account.
 
+The browser never calls the backend's own address. It calls `/backend/rest` and `/backend/auth` on the site, which pass the request on (`app/backend`), because some antivirus programs block the shared `amplify.app` domain that backends run on. For the same reason, sign-up and password reset email a 6-digit code instead of a link. Locally, those emails arrive at http://localhost:8025.
+
 ### Check a running app
 
 The health check opens the site, checks its security headers, reads from the Data API, and confirms a guest can't read private data. With no arguments it checks the local stack.

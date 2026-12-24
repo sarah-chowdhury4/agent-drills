@@ -9,12 +9,12 @@ let client: Backend | undefined;
 /** The browser's backend client. Call it only from effects and event handlers, never while rendering. */
 export function backend(): Backend {
   if (!client) {
-    const url = process.env.AMPLIFY_BACKEND_URL!;
     const key = process.env.AMPLIFY_BACKEND_PUBLISHABLE_KEY!;
-    if (!url || !key) {
-      throw new Error("The backend URL and key are missing. Start the app with `aws amplifygen3 local run`.");
+    if (!key) {
+      throw new Error("The backend key is missing. Start the app with `aws amplifygen3 local run`.");
     }
-    client = createClient(url, key);
+    // Through the site's own address, not the backend's: see app/backend/[...path]/route.ts.
+    client = createClient(`${window.location.origin}/backend`, key);
   }
   return client;
 }

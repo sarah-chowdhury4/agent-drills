@@ -89,11 +89,12 @@ export function studyStats({ sessions, responses, items, attempts, events = [], 
   const drillSlugs = [...new Set(attempts.map((a) => a.drill_slug))].sort()
   const drills = drillSlugs.map((slug) => {
     const firsts = [...firstAnswers.values()].filter((a) => a.drill_slug === slug)
-    const players = (kind) => new Set(events.filter((e) => e.drill_slug === slug && e.kind === kind).map((e) => e.user_id)).size
+    const players = (kind, counts = () => true) => new Set(events.filter((e) => e.drill_slug === slug && e.kind === kind && counts(e)).map((e) => e.user_id)).size
     return {
       rewound: players('rewound'),
       sawHint: players('hint_shown'),
-      readDebrief: players('debrief_finished'),
+      // Closed on an earlier card isn't read. Rows without `of` are from before it could be closed early.
+      readDebrief: players('debrief_finished', (e) => e.detail?.of == null || e.detail.cards >= e.detail.of),
       slug,
       n: firsts.length,
       firstRight: firsts.filter((a) => a.correct).length,

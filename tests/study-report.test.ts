@@ -37,7 +37,8 @@ describe("study report numbers", () => {
     const events = [
       { user_id: "u1", drill_slug: "d", kind: "rewound" },
       { user_id: "u1", drill_slug: "d", kind: "rewound" },
-      { user_id: "u2", drill_slug: "d", kind: "debrief_finished" },
+      { user_id: "u1", drill_slug: "d", kind: "debrief_finished", detail: { cards: 2, of: 5 } }, // closed early
+      { user_id: "u2", drill_slug: "d", kind: "debrief_finished", detail: { cards: 5, of: 5 } },
     ];
     const s = studyStats({ sessions, responses, items, attempts, events, practised: new Set(["u2", "u3"]) });
     // u2 had practised first (u3 too, but never finished): the "fresh" numbers are u1's alone.

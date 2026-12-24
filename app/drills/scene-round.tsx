@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { backend } from "@/lib/backend";
-import { eventsFor, logDrillEvents } from "@/lib/drill-events";
+import { debriefCards, eventsFor, logDrillEvents } from "@/lib/drill-events";
 import {
   sceneFor,
   type Answer,
@@ -81,6 +81,13 @@ export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: st
   const [error, setError] = useState<string | null>(null);
   const [nudge, setNudge] = useState<string | null>(null);
   const started = useRef(0);
+  const nextSteps = useRef<HTMLDivElement>(null);
+
+  // Closing the debrief leaves the files on screen; focus goes to what comes next, below them.
+  const closeTo = (solution: Solution) => setPhase({ at: "done", solution });
+  useEffect(() => {
+    if (phase.at === "done") nextSteps.current?.focus();
+  }, [phase.at]);
 
   useEffect(() => {
     document.title = `${drill.title} · AgentDrills`;
@@ -333,7 +340,7 @@ export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: st
       </section>
 
       {phase.at === "done" && (
-        <div className="flex flex-wrap items-center gap-3">
+        <div ref={nextSteps} tabIndex={-1} role="group" aria-label="What next" className="flex flex-wrap items-center gap-3 outline-none">
           {onFinished ? (
             <button type="button" onClick={onFinished} className="btn px-4 py-2">
               Continue
@@ -357,7 +364,7 @@ export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: st
       )}
 
       {phase.at === "retry" && (
-        <Modal label="Not quite">
+        <Modal label="Not quite" onClose={() => setPhase({ at: "checking" })}>
           <h2 className="text-2xl font-semibold text-amber-700 dark:text-amber-400">Not quite</h2>
           <p className="leading-7">That line is harmless. Here&apos;s a hint:</p>
           <p className="rounded-md bg-amber-50 px-3 py-2 leading-7 dark:bg-amber-950/40">{phase.hint}</p>
@@ -366,7 +373,7 @@ export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: st
       )}
 
       {phase.at === "verdict" && (
-        <Modal label={phase.correct ? "Correct" : "Not this time"}>
+        <Modal label={phase.correct ? "Correct" : "Not this time"} onClose={() => closeTo(phase.solution)}>
           <p className="text-5xl" aria-hidden="true">{phase.correct ? "🛡️" : "🔍"}</p>
           <h2 className={`text-2xl font-semibold ${phase.correct ? "text-emerald-700 dark:text-emerald-400" : "text-amber-700 dark:text-amber-400"}`}>
             {verdictTitle(phase.correct, tryNumber, actedFirst, phase.solution)}
@@ -403,7 +410,7 @@ export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: st
           recorded={phase.recorded}
           signedIn={signedIn}
           onCard={(card) => setPhase({ ...phase, card })}
-          onClose={() => setPhase({ at: "done", solution: phase.solution })}
+          onClose={() => closeTo(phase.solution)}
           onFinished={
             onFinished &&
             (() => {
@@ -433,8 +440,8 @@ function Window({ title, children }: { title: string; children: React.ReactNode 
   );
 }
 
-/** A dialog in the centre of the screen; focus moves into it when it opens. */
-function Modal({ label, children }: { label: string; children: React.ReactNode }) {
+/** A dialog in the centre of the screen; focus moves into it when it opens. X or Escape closes it. */
+function Modal({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     box.current?.focus();
@@ -447,9 +454,20 @@ function Modal({ label, children }: { label: string; children: React.ReactNode }
         aria-modal="true"
         aria-label={label}
         tabIndex={-1}
-        className="w-full max-w-md animate-[fade-in_200ms_ease-out] space-y-4 rounded-2xl bg-white p-6 text-center shadow-2xl outline-none dark:bg-zinc-900"
+        onKeyDown={(e) => {
+          if (e.key === "Escape") onClose();
+        }}
+        className="relative flex max-h-full w-full max-w-md animate-[fade-in_200ms_ease-out] flex-col rounded-2xl bg-white text-center shadow-2xl outline-none dark:bg-zinc-900"
       >
-        {children}
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label="Close"
+          className="absolute right-2 top-2 z-10 flex h-10 w-10 items-center justify-center rounded-md bg-white text-xl leading-none text-indigo-700 hover:bg-indigo-50 focus-visible:outline-2 focus-visible:outline-indigo-600 dark:bg-zinc-900 dark:text-indigo-300 dark:hover:bg-indigo-950"
+        >
+          <span aria-hidden="true">✕</span>
+        </button>
+        <div className="space-y-4 overflow-y-auto p-6 pt-10">{children}</div>
       </div>
     </div>
   );
@@ -478,13 +496,13 @@ function Debrief(props: {
   const { drillId, card, solution, recorded, signedIn, onCard, onClose, onFinished } = props;
   const attack = solution.attack ? ATTACKS[solution.attack as keyof typeof ATTACKS] : undefined;
   const replay = solution.replay;
-  const total = replay.length + 2;
+  const total = debriefCards(solution);
   const isReplay = card < replay.length;
   const isLesson = card === replay.length;
   const blocked = solution.find_line || solution.approve_block?.correct === "block";
 
   return (
-    <Modal label={`Debrief, card ${card + 1} of ${total}`}>
+    <Modal label={`Debrief, card ${card + 1} of ${total}`} onClose={onClose}>
       <p className="text-xs uppercase tracking-wide text-zinc-500">
         {card + 1} of {total}
       </p>
@@ -515,6 +533,7 @@ function Debrief(props: {
         <>
           <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">{blocked ? "Why it works, and what to do" : "How you can tell it's fine"}</p>
           <p className="text-left leading-7">{solution.lesson}</p>
+          <ReadMore drillId={drillId} attack={solution.attack} signedIn={signedIn} behindButton />
         </>
       )}
 

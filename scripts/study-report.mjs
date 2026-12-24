@@ -59,7 +59,7 @@ const attempts = (
 
 const events = (
   await must(
-    db.from('drill_events').select('user_id, drill_id, kind, created_at').in('drill_id', drills.map((d) => d.id)),
+    db.from('drill_events').select('user_id, drill_id, kind, detail, created_at').in('drill_id', drills.map((d) => d.id)),
     'reading drill events',
   )
 )

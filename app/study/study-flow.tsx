@@ -5,12 +5,17 @@ import { useCallback, useEffect, useState } from "react";
 import { backend } from "@/lib/backend";
 import {
   BACKGROUNDS,
+  HABITS,
+  LAST_POSITION,
+  LENGTHS,
   STUDY_DRILLS,
   formatWhen,
   studyAccess,
   studyStep,
   type AssessmentItem,
   type Background,
+  type Habit,
+  type StudyLength,
   type StudyResults,
   type StudySession,
   type StudyStatus,
@@ -59,7 +64,7 @@ export function StudyFlow() {
     try {
       const db = backend();
       const [sess, items, responses, drills, switched] = await Promise.all([
-        db.from("study_sessions").select("user_id, first_set, background, finished_at, consented_at").eq("user_id", userId).maybeSingle(),
+        db.from("study_sessions").select("user_id, first_set, background, length, finished_at, consented_at").eq("user_id", userId).maybeSingle(),
         db.from("assessment_items").select(ITEM_COLUMNS).order("position"),
         db.from("assessment_responses").select("item_id").eq("user_id", userId),
         db.from("drills").select("id, slug").in("slug", [...STUDY_DRILLS]),
@@ -163,7 +168,13 @@ export function StudyFlow() {
         </p>
       )}
       {step.at !== "consent" && step.at !== "results" && <Progress step={step} />}
-      {step.at === "consent" && <Consent busy={busy} onStart={(background) => call("start_study", { p_background: background })} />}
+      {step.at === "consent" && (
+        <Consent
+          busy={busy}
+          offerLong={load.items.filter((i) => i.position <= LAST_POSITION.long).length === 2 * LAST_POSITION.long}
+          onStart={(background, length) => call("start_study", { p_background: background, p_length: length })}
+        />
+      )}
       {step.at === "test" && (
         <AssessmentQuestion
           key={step.item.id}
@@ -181,7 +192,7 @@ export function StudyFlow() {
           <DrillPlayer key={step.slug} slug={step.slug} onFinished={() => void refresh()} />
         </div>
       )}
-      {step.at === "feedback" && <Feedback busy={busy} onFinish={(useful, text) => call("finish_study", { p_useful: useful, p_text: text })} />}
+      {step.at === "feedback" && <Feedback busy={busy} onFinish={(f) => call("finish_study", { p_useful: f.useful, p_text: f.text, p_habit_articles: f.articles, p_habit_drills: f.drills })} />}
       {step.at === "results" && <Results results={load.results} />}
       {error && (
         <p role="alert" className="text-rose-700 dark:text-rose-400">
@@ -218,8 +229,8 @@ function Intro() {
     <div className="space-y-3">
       <h1 className="text-2xl font-semibold">The AgentDrills study</h1>
       <p className="leading-7 text-zinc-700 dark:text-zinc-300">
-        Does practising on drills make people better at spotting attacks on AI coding agents? This study measures it. It takes about 15 minutes:
-        seven short questions, three drills, then seven more questions. In some questions something is wrong; in others everything is fine.
+        Does practising on drills make people better at spotting attacks on AI coding agents? This study measures it. You answer some
+        short questions, play three drills, then answer more questions. It takes 15 or 25 minutes: you choose. In some questions something is wrong; in others everything is fine.
       </p>
     </div>
   );
@@ -243,7 +254,8 @@ function Progress({ step }: { step: StudyStep }) {
   );
 }
 
-function Consent({ busy, onStart }: { busy: boolean; onStart: (background: Background) => void }) {
+function Consent({ busy, offerLong, onStart }: { busy: boolean; offerLong: boolean; onStart: (background: Background, length: StudyLength) => void }) {
+  const [length, setLength] = useState<StudyLength | null>(offerLong ? null : "short");
   const [background, setBackground] = useState<Background | null>(null);
   const [agreed, setAgreed] = useState(false);
   return (
@@ -251,17 +263,20 @@ function Consent({ busy, onStart }: { busy: boolean; onStart: (background: Backg
       className="space-y-6"
       onSubmit={(e) => {
         e.preventDefault();
-        if (background && agreed) onStart(background);
+        if (background && length && agreed) onStart(background, length);
       }}
     >
       <Intro />
       <section className="space-y-2 rounded-lg border border-zinc-300 p-4 text-sm leading-6 dark:border-zinc-700">
         <h2 className="font-semibold">Before you start</h2>
         <ul className="list-disc space-y-1 pl-5">
-          <li>We record your answers, how long each took, the role you pick below, and your optional feedback, linked to your account.</li>
+          <li>We record your answers, how long each took, what you pick below, and your optional feedback, linked to your account.</li>
+          <li>We also record what you do in the drills, such as opening a file, reading the explanation or opening an article, and whether you play more drills after the study.</li>
           <li>Results are reported only as totals and medians across everyone. Nobody is named.</li>
+          <li>We keep the results after the study, with no set end date, and may use the totals to tell people about AgentDrills.</li>
           <li>The questions give no feedback; the drills do. Take your time: there&apos;s no penalty for it.</li>
-          <li>Taking part is voluntary. You can stop at any time, and ask the person who invited you to have your answers deleted.</li>
+          <li>Taking part is voluntary. You can stop at any time.</li>
+          <li>If you delete your account, your study answers stay, with nothing that identifies you.</li>
           <li>Every file is made up. Nothing you see is real or runs on your computer.</li>
         </ul>
       </section>
@@ -274,13 +289,25 @@ function Consent({ busy, onStart }: { busy: boolean; onStart: (background: Backg
           </label>
         ))}
       </fieldset>
+      {offerLong && (
+        <fieldset className="space-y-2">
+          <legend className="mb-1 font-semibold">How much time do you have?</legend>
+          {LENGTHS.map((l) => (
+            <label key={l.value} className="flex items-center gap-2">
+              <input type="radio" name="length" value={l.value} checked={length === l.value} onChange={() => setLength(l.value)} />
+              {l.label}
+            </label>
+          ))}
+          <p className="text-sm text-zinc-600 dark:text-zinc-400">Both help. Pick one you can finish; you can also stop and carry on later.</p>
+        </fieldset>
+      )}
       <label className="flex items-start gap-2">
         <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-1" />
         <span>I&apos;ve read the above and agree to take part.</span>
       </label>
       <button
         type="submit"
-        disabled={!background || !agreed || busy}
+        disabled={!background || !length || !agreed || busy}
         className="btn px-4 py-2"
       >
         {busy ? "Starting…" : "Start the study"}
@@ -289,7 +316,28 @@ function Consent({ busy, onStart }: { busy: boolean; onStart: (background: Backg
   );
 }
 
-function Feedback({ busy, onFinish }: { busy: boolean; onFinish: (useful: number | null, text: string | null) => void }) {
+type FeedbackAnswers = { useful: number | null; text: string | null; articles: Habit | null; drills: Habit | null };
+
+/** One question on the shared habit scale. */
+function HabitQuestion({ name, legend, value, onChange }: { name: string; legend: string; value: Habit | null; onChange: (h: Habit) => void }) {
+  return (
+    <fieldset className="space-y-2">
+      <legend className="mb-1">{legend}</legend>
+      <div className="flex flex-wrap gap-x-4 gap-y-2">
+        {HABITS.map((h) => (
+          <label key={h.value} className="flex items-center gap-1">
+            <input type="radio" name={name} checked={value === h.value} onChange={() => onChange(h.value)} />
+            {h.label}
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  );
+}
+
+function Feedback({ busy, onFinish }: { busy: boolean; onFinish: (answers: FeedbackAnswers) => void }) {
+  const [articles, setArticles] = useState<Habit | null>(null);
+  const [drills, setDrills] = useState<Habit | null>(null);
   const [useful, setUseful] = useState<number | null>(null);
   const [text, setText] = useState("");
   return (
@@ -297,10 +345,10 @@ function Feedback({ busy, onFinish }: { busy: boolean; onFinish: (useful: number
       className="space-y-5"
       onSubmit={(e) => {
         e.preventDefault();
-        onFinish(useful, text.trim() || null);
+        onFinish({ useful, text: text.trim() || null, articles, drills });
       }}
     >
-      <h2 className="text-xl font-semibold">Two optional questions</h2>
+      <h2 className="text-xl font-semibold">Four optional questions</h2>
       <fieldset className="space-y-2">
         <legend className="mb-1">How useful were the drills for you? (1 = not at all, 5 = very)</legend>
         <div className="flex gap-3">
@@ -312,6 +360,13 @@ function Feedback({ busy, onFinish }: { busy: boolean; onFinish: (useful: number
           ))}
         </div>
       </fieldset>
+      <HabitQuestion
+        name="articles"
+        legend="How often do you read articles about security risks in coding tools?"
+        value={articles}
+        onChange={setArticles}
+      />
+      <HabitQuestion name="drills" legend="How often would you do a 3-minute drill like these?" value={drills} onChange={setDrills} />
       <label className="block space-y-1">
         <span>Was anything confusing, or missing?</span>
         <textarea
@@ -326,7 +381,7 @@ function Feedback({ busy, onFinish }: { busy: boolean; onFinish: (useful: number
         <button type="submit" disabled={busy} className="btn px-4 py-2">
           {busy ? "Saving…" : "Finish and see my results"}
         </button>
-        <button type="button" disabled={busy} onClick={() => onFinish(null, null)} className="link px-2 py-2 text-sm">
+        <button type="button" disabled={busy} onClick={() => onFinish({ useful: null, text: null, articles: null, drills: null })} className="link px-2 py-2 text-sm">
           Skip
         </button>
       </div>

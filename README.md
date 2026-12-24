@@ -55,6 +55,8 @@ npm run validate-drills   # checks every drill against the schema and the safety
 
 Then open http://localhost:3000/try to play the sample drill without an account.
 
+The browser never calls the backend's own address. It calls `/backend/rest` and `/backend/auth` on the site, which pass the request on (`app/backend`), because some antivirus programs block the shared `amplify.app` domain that backends run on. For the same reason, sign-up and password reset email a 6-digit code instead of a link. Locally, those emails arrive at http://localhost:8025.
+
 ### Check a running app
 
 The health check opens the site, checks its security headers, reads from the Data API, and confirms a guest can't read private data. With no arguments it checks the local stack.
@@ -70,11 +72,19 @@ For a deployed environment, first set `AMPLIFY_BACKEND_PUBLISHABLE_KEY` to the a
 
 `npm run study-report` prints the study's results as Markdown: threats caught and safe cases wrongly stopped before and after the drills, times, and the study drills. It reports totals and medians only. Add `-- --out docs/proof/study-results.md` to save it.
 
-Each test has 7 questions: 4 threats and 3 safe cases, so a player who suspects everything doesn't score well. Each person sees the questions in their own order. The three study drills are two attacks with a safe case between them. The report counts people who had practised before joining and shows the scores without them.
+Each test has 7 core questions: 4 threats and 3 safe cases, so a player who suspects everything doesn't score well. People who choose the 25-minute session answer 5 more after them (3 threats, 2 safe). The main scores use the core questions, which everyone answers; the long session is reported separately. Each person sees the questions in their own order. The three study drills are two attacks with a safe case between them. The report counts people who had practised before joining and shows the scores without them.
+
+The report also covers engagement: who read a drill's explanation to the end, who opened an article, who came back for another drill within a week, and how often people say they read articles and would do drills.
 
 The study has no comparison group: a rise shows that people did better after the drills, not that the drills caused it.
 
-The study starts closed. An editor opens and closes it at the top of the review page (`/editor`), with an optional closing time. While it is closed nobody can join, the home page doesn't show it, and people already part-way through have 24 hours to finish.
+The study starts closed. An editor opens and closes it at the top of the review page (`/editor`), with an optional closing time. While it is closed nobody can join, the home page doesn't show its banner, and people already part-way through have 24 hours to finish.
+
+### Deleting an account
+
+People delete their own account in Account settings (`/account`), after entering their password. The account and everything linked to it are erased. Study data stays under a random ID with nothing that identifies the person, so the study report doesn't change (`keep_study_data()` in [migrations](migrations/20261224200000_keep_study_data.sql)). Editor accounts can't be deleted there. Deleting a user with the AWS CLI erases their study data too.
+
+This is the only place the website uses the backend's admin access ([lib/delete-account.ts](lib/delete-account.ts)). It acts only on the account the caller's own session and password belong to.
 
 ### Demo account
 
@@ -133,7 +143,7 @@ npm run news                   # needs BEDROCK_MODEL_ID; about $0.02-0.07 a run
 
 ## How the Amplify skill was used
 
-See [docs/proof/](docs/proof/build-log.md).
+See [docs/proof/](docs/proof/README.md).
 
 ## Data sources
 

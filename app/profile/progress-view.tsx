@@ -38,7 +38,7 @@ export function ProgressView() {
   if (session.status === "signed-out") {
     return (
       <div className="space-y-3">
-        <h1 className="text-2xl font-semibold">Your progress</h1>
+        <h1 className="text-2xl font-semibold">Your profile</h1>
         <p>Sign in to save your answers and see which attacks you spot and which you miss.</p>
         <Link href="/sign-in?next=/profile" className="btn inline-block px-4 py-2">
           Sign in
@@ -63,7 +63,7 @@ export function ProgressView() {
   return (
     <div className="space-y-8">
       <header className="space-y-2">
-        <h1 className="text-2xl font-semibold">Your progress</h1>
+        <h1 className="text-2xl font-semibold">Your profile</h1>
         <p className="text-lg">{monthLine(p.month)}</p>
         <p className="text-sm">
           <Link href="/tools" className="link">Your tools</Link>: drills about them come first in the list.

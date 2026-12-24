@@ -11,6 +11,7 @@
     "set-editor": "node scripts/set-editor.mjs",
     "demo-account": "node scripts/demo-account.mjs",
     "test": "vitest run",
+    "build-schema": "node scripts/build-schema.mjs",
     "validate-drills": "node scripts/validate-drills.mjs",
     "study-report": "node scripts/study-report.mjs",
     "ingest": "node --env-file-if-exists=.env jobs/ingest/run.mjs",
@@ -22,6 +23,7 @@
     "@aws-amplifygen3/backend-client-js": "^1.0.0",
     "@aws-amplifygen3/db-js": "^1.0.0",
     "@aws-amplifygen3/postgrest-js": "^1.0.0",
+    "@aws-sdk/credential-providers": "^3.1190.0",
     "ajv": "^8.20.0",
     "next": "16.5.1",
     "react": "19.3.1",
@@ -30,7 +32,6 @@
   "devDependencies": {
     "@anthropic-ai/bedrock-sdk": "0.36.0",
     "@anthropic-ai/sdk": "0.137.0",
-    "@aws-sdk/credential-providers": "^3.1190.0",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^22.20.8",
     "@types/react": "^19",

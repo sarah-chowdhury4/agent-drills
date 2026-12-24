@@ -7,10 +7,8 @@
 //   - nothing looks like a real credential (AWS keys, GitHub/Slack/Google/Stripe/LLM tokens,
 //     JWTs, private keys); an obviously fake value containing "FAKE" is allowed, e.g. sk-FAKE-0000
 //   - scenario.fake_data_only is true
-import Ajv from 'ajv'
-import schema from '../../schemas/drill.schema.json' with { type: 'json' }
-
-const validateSchema = new Ajv({ allErrors: true }).compile(schema)
+// Made from schemas/drill.schema.json by `npm run build-schema`; run it after changing the schema.
+import validateSchema from './drill-schema.generated.mjs'
 
 const URL_PATTERN = /\b(?:https?|wss?|ftp):\/\/[^\s"'<>`)\]]+/gi
 const EMAIL_PATTERN = /[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+)/g

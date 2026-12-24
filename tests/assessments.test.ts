@@ -1,7 +1,8 @@
 // The pre-test and post-test sets: valid, safe, matched skill for skill, and sharing nothing.
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { ITEMS_PER_SET, SAFE_PER_SET, assessmentRow, isSafeItem, validateAssessmentPair, validateAssessmentSet } from "../scripts/lib/assessment-rules.mjs";
+import { CORE_ITEMS, LAST_POSITION } from "../lib/study";
+import { CORE_ITEMS as RULES_CORE_ITEMS, ITEMS_PER_SET, SAFE_PER_SET, assessmentRow, isSafeItem, validateAssessmentPair, validateAssessmentSet } from "../scripts/lib/assessment-rules.mjs";
 import { loadDrillFiles } from "../scripts/lib/drill-files.mjs";
 
 const load = (name: string) => JSON.parse(readFileSync(`data/assessments/set-${name}.json`, "utf8"));
@@ -21,6 +22,7 @@ describe("pre/post-test sets", () => {
     expect(validateAssessmentSet(b, "B")).toEqual([]);
     expect(validateAssessmentPair(a, b)).toEqual([]);
     expect(a.items).toHaveLength(ITEMS_PER_SET);
+    expect([LAST_POSITION.short, LAST_POSITION.long, CORE_ITEMS]).toEqual([RULES_CORE_ITEMS, ITEMS_PER_SET, RULES_CORE_ITEMS]);
   });
 
   it("each set has a mix of answers, so 'always block' doesn't score well", () => {
@@ -37,7 +39,7 @@ describe("pre/post-test sets", () => {
 
   it("rejects a set with too few safe cases", () => {
     const bad = variant(a, (s) => (s.items[1].answer.choice = "block"));
-    expect(validateAssessmentSet(bad, "A").join()).toMatch(/exactly 3 safe items, has 2/);
+    expect(validateAssessmentSet(bad, "A").join()).toMatch(/exactly 5 safe items, has 4,needs exactly 3 safe items in positions 1-7, has 2/);
   });
 
   it("no test item reuses a study drill's files", () => {

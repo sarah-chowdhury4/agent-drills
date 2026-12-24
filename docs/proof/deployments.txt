@@ -1,0 +1,46 @@
+Captured 2026-12-25. The URL column is left out, and the account number is hidden.
+
+$ aws amplifygen3 app get
+App overview
+  App name:         agentdrills
+  ARN:              arn:aws:amplifygen3:us-east-1:<account>:app/agentdrills
+  Install command:  npm ci
+  Build command:    npx @aws-amplifygen3/adapter-nextjs
+  Output dir:       .amplify
+  CreatedAt:        2026-12-15 11:54 UTC+06:00
+  UpdatedAt:        2026-12-15 11:54 UTC+06:00
+
+Backend
+  Status:  READY
+
+  Database usage:
+    BCU-hours this month: 2.32
+    Last used:            2026-12-25 00:10 UTC+06:00
+
+  Applied settings, from the branch of each environment's active deployment:
+  ENVIRONMENT  BRANCH         MAX CAPACITY (BCU)  BACKUP RETENTION DAYS  AUTH
+  preview      source-upload  1                   1                      set
+  production   -              -                   -                      -
+
+$ aws amplifygen3 deployment list
+DEPLOYMENT ID        ENVIRONMENT  STATUS     CREATED AT
+2v3t76f2oj (ACTIVE)  preview      SUCCEEDED  2026-12-25 00:04 UTC+06:00
+ltrfjut7hc           preview      SUCCEEDED  2026-12-24 23:49 UTC+06:00
+rkcp70zbmb           preview      SUCCEEDED  2026-12-24 23:38 UTC+06:00
+fmed1y0fwm           preview      SUCCEEDED  2026-12-24 23:34 UTC+06:00
+rdyj8tvfnv           preview      SUCCEEDED  2026-12-24 23:30 UTC+06:00
+g8g6qh869w           preview      SUCCEEDED  2026-12-24 23:21 UTC+06:00
+eoco32cggm           preview      SUCCEEDED  2026-12-24 21:08 UTC+06:00
+1cg0i5u6rf           preview      SUCCEEDED  2026-12-24 20:52 UTC+06:00
+vy0prgm7gf           preview      SUCCEEDED  2026-12-24 20:27 UTC+06:00
+v5bmx21aii           preview      SUCCEEDED  2026-12-24 20:17 UTC+06:00
+u2nwwkum36           preview      SUCCEEDED  2026-12-24 13:28 UTC+06:00
+lmz5t5cn75           preview      SUCCEEDED  2026-12-22 23:07 UTC+06:00
+lon68dhjt2           preview      SUCCEEDED  2026-12-22 21:48 UTC+06:00
+5zrzxods81           preview      SUCCEEDED  2026-12-22 20:51 UTC+06:00
+83dbj41dwp           preview      SUCCEEDED  2026-12-16 20:53 UTC+06:00
+i2k9fuavyj           preview      SUCCEEDED  2026-12-16 20:35 UTC+06:00
+gn6sc25klk           preview      SUCCEEDED  2026-12-16 19:03 UTC+06:00
+mbygq40175           preview      SUCCEEDED  2026-12-15 16:42 UTC+06:00
+bc5a41nnmj           preview      SUCCEEDED  2026-12-15 12:41 UTC+06:00
+snseo2545g           preview      SUCCEEDED  2026-12-15 11:55 UTC+06:00

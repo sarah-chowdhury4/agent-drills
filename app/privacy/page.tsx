@@ -31,8 +31,10 @@ export default function PrivacyPage() {
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">If you take part in the study</h2>
         <p>
-          The study also stores the role you pick, your answers to its questions, how long each took, and your optional feedback. Results are only
-          reported as totals and medians across everyone. Nobody is named.
+          The study also stores the role and session length you pick, your answers to its questions, how long each took, and your optional feedback. We
+          also count what people did in the drills, and whether they came back to play more. Results are only
+          reported as totals and medians across everyone. Nobody is named. We keep the results after the study, with no set end date, and may use the
+          totals to tell people about AgentDrills.
         </p>
       </section>
 
@@ -48,11 +50,13 @@ export default function PrivacyPage() {
       <section className="space-y-2">
         <h2 className="text-lg font-semibold">Deleting your data</h2>
         <p>
-          To have your account and everything linked to it deleted, contact the maintainer through the{" "}
-          <a href="https://github.com/sarah-chowdhury4/agent-drills" className="link" target="_blank" rel="noopener noreferrer">
-            project&apos;s GitHub page
-          </a>
-          . Please don&apos;t post your email address in a public issue; ask for a private contact instead.
+          You can delete your account in <Link href="/account" className="link">Account settings</Link>. That erases your email, password, profile, tools
+          and drill history straight away, and can&apos;t be undone.
+        </p>
+        <p>
+          If you took part in the study, your study data stays: the role and session length you picked, your answers, times and feedback, what you did in the
+          study drills, whether you had practised before, and when you played more drills in the week after. It is kept under a random ID, without your email or anything else that
+          identifies you, and we can no longer tell which answers were yours.
         </p>
       </section>
 

@@ -21,6 +21,8 @@ describe("drill events", () => {
 
   it("the debrief", () => {
     expect(eventsFor({ at: "debrief", card: 5 }, { at: "done" })).toEqual([{ kind: "debrief_finished", detail: { cards: 6 } }]);
+    const solution = { replay: [1, 2, 3] };
+    expect(eventsFor({ at: "debrief", card: 1, solution }, { at: "done" })).toEqual([{ kind: "debrief_finished", detail: { cards: 2, of: 5 } }]);
     expect(kinds({ at: "done" }, { at: "debrief", card: 0 })).toEqual(["debrief_replayed"]);
     expect(kinds({ at: "debrief", card: 1 }, { at: "debrief", card: 2 })).toEqual([]);
   });

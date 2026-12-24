@@ -13,7 +13,10 @@ export type DrillEventKind =
   | "read_more_opened";
 
 /** The part of the drill player's phase that decides events. */
-export type PhaseShape = { at: string; hint?: string; card?: number };
+export type PhaseShape = { at: string; hint?: string; card?: number; solution?: { replay: readonly unknown[] } };
+
+/** Debrief cards: one per replay step, the lesson, and what was learned. */
+export const debriefCards = (solution: { replay: readonly unknown[] }) => solution.replay.length + 2;
 export type DrillEvent = { kind: DrillEventKind; detail?: Record<string, string | number> };
 
 /**
@@ -39,7 +42,9 @@ export function eventsFor(prev: PhaseShape, next: PhaseShape): DrillEvent[] {
       // Approve-or-block answered straight from the app, without opening anything.
       return prev.at === "app" ? [{ kind: "acted_first" }] : [];
     case "done":
-      return prev.at === "debrief" ? [{ kind: "debrief_finished", detail: { cards: (prev.card ?? 0) + 1 } }] : [];
+      // It can be closed on any card: `cards` is the one they stopped on, `of` how many there were.
+      if (prev.at !== "debrief") return [];
+      return [{ kind: "debrief_finished", detail: { cards: (prev.card ?? 0) + 1, ...(prev.solution && { of: debriefCards(prev.solution) }) } }];
     case "debrief":
       return prev.at === "done" ? [{ kind: "debrief_replayed" }] : [];
     default:

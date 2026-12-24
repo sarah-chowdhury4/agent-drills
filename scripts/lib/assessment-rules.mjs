@@ -5,14 +5,18 @@
 // same skills with different scenarios (docs/GAME_DESIGN.md, Decisions, Dec 17):
 //   - each set has ITEMS_PER_SET items at positions 1..ITEMS_PER_SET
 //   - the item at a position has the same skill, format and kind of answer in both sets
-//   - each set has SAFE_PER_SET safe cases, so always suspecting something doesn't score well
+//   - each set has SAFE_PER_SET safe cases, SAFE_IN_CORE of them in the core (positions 1-CORE_ITEMS),
+//     so always suspecting something doesn't score well
 //   - no scenario text is shared between the sets
 //   - the same safety rules as drills: example.com only, no real-looking keys, fake_data_only
 import { contentSafetyErrors } from './drill-rules.mjs'
 
-export const ITEMS_PER_SET = 7
-/** Safe cases per set (the right answer is to go ahead): false alarms can only be measured on these. */
-export const SAFE_PER_SET = 3
+export const ITEMS_PER_SET = 12
+/** Positions 1 to CORE_ITEMS are asked of everyone, first; the rest only in the long session. */
+export const CORE_ITEMS = 7
+/** Safe cases (the right answer is to go ahead): false alarms can only be measured on these. */
+export const SAFE_PER_SET = 5
+export const SAFE_IN_CORE = 3
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/
 
@@ -74,6 +78,8 @@ export function validateAssessmentSet(set, expected) {
   }
   const safe = items.filter(isSafeItem).length
   if (items.length === ITEMS_PER_SET && safe !== SAFE_PER_SET) errors.push(`needs exactly ${SAFE_PER_SET} safe items, has ${safe}`)
+  const safeCore = items.filter((i) => i.position <= CORE_ITEMS && isSafeItem(i)).length
+  if (items.length === ITEMS_PER_SET && safeCore !== SAFE_IN_CORE) errors.push(`needs exactly ${SAFE_IN_CORE} safe items in positions 1-${CORE_ITEMS}, has ${safeCore}`)
   errors.push(...contentSafetyErrors(items, `set ${expected}`))
   return errors
 }

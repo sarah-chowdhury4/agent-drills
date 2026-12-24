@@ -275,6 +275,7 @@ function Consent({ busy, offerLong, onStart }: { busy: boolean; offerLong: boole
           <li>Results are reported only as totals and medians across everyone. Nobody is named.</li>
           <li>The questions give no feedback; the drills do. Take your time: there&apos;s no penalty for it.</li>
           <li>Taking part is voluntary. You can stop at any time.</li>
+          <li>If you delete your account, your study answers stay, with nothing that identifies you.</li>
           <li>Every file is made up. Nothing you see is real or runs on your computer.</li>
         </ul>
       </section>

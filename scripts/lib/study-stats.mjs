@@ -25,6 +25,23 @@ export function signTestP(improved, worse) {
   return Math.min(1, (2 * tail) / 2 ** n)
 }
 
+/**
+ * Adds the participants who deleted their accounts (study_kept rows) to the report's rows. Their
+ * random participant_id stands in for the user_id.
+ */
+export function withKept(rows, kept, slugById) {
+  const each = (key, map) => kept.flatMap((k) => k[key].map((x) => ({ user_id: k.participant_id, ...map(x) })))
+  const drill = (x) => ({ ...x, drill_slug: slugById.get(x.drill_id) })
+  return {
+    sessions: [...rows.sessions, ...kept.map((k) => ({ user_id: k.participant_id, ...k.session }))],
+    responses: [...rows.responses, ...each('responses', (r) => r)],
+    attempts: [...rows.attempts, ...each('attempts', drill)],
+    events: [...rows.events, ...each('events', drill)],
+    laterAttempts: [...rows.laterAttempts, ...each('later', (created_at) => ({ created_at }))],
+    practised: new Set([...rows.practised, ...kept.filter((k) => k.practised).map((k) => k.participant_id)]),
+  }
+}
+
 const HOUR = 3600_000
 const DAY = 24 * HOUR
 export const HABITS = ['never', 'monthly', 'weekly', 'daily']

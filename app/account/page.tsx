@@ -2,16 +2,15 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { useRouter } from "next/navigation";
-import { backend } from "@/lib/backend";
 import { CODE_ERRORS, sendVerifyCode, verifyEmail } from "@/lib/email-codes";
 import { CodeInput, codeFrom } from "@/app/code-input";
 import { announceAuthChange, useSession } from "@/lib/use-session";
+import { ChangePassword } from "./change-password";
+import { DeleteAccount } from "./delete-account";
 
-/** Account page: who you're signed in as, whether your email is verified, and a way to verify it. */
+/** Account settings: your email and verifying it, changing your password, and deleting your account. */
 export default function AccountPage() {
   const session = useSession();
-  const router = useRouter();
   const [sent, setSent] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
 
@@ -24,7 +23,7 @@ export default function AccountPage() {
   if (session.status === "signed-out") {
     return (
       <main className="mx-auto flex w-full max-w-lg flex-col gap-4 px-6 py-16">
-        <h1 className="text-2xl font-semibold">Your account</h1>
+        <h1 className="text-2xl font-semibold">Account settings</h1>
         <p className="text-sm">You&apos;re not signed in.</p>
         <Link href="/sign-in" className="link self-start">
           Sign in
@@ -51,11 +50,11 @@ export default function AccountPage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-lg flex-col gap-6 px-6 py-16">
-      <h1 className="text-2xl font-semibold">Your account</h1>
+    <main className="mx-auto flex w-full max-w-lg flex-col gap-8 px-6 py-16">
+      <h1 className="text-2xl font-semibold">Account settings</h1>
       <dl className="grid grid-cols-[8rem_1fr] gap-x-4 gap-y-3 text-sm">
         <dt className="text-zinc-500">Email</dt>
-        <dd>{session.email}</dd>
+        <dd className="break-all">{session.email}</dd>
         <dt className="text-zinc-500">Email status</dt>
         <dd>
           {session.emailVerified ? (
@@ -98,17 +97,9 @@ export default function AccountPage() {
         </section>
       )}
 
-      <button
-        type="button"
-        className="btn-quiet self-start px-3 py-1.5 text-sm"
-        onClick={async () => {
-          await backend().auth.signOut();
-          announceAuthChange();
-          router.push("/");
-        }}
-      >
-        Sign out
-      </button>
+      <ChangePassword />
+
+      {session.role !== "editor" && <DeleteAccount userId={session.userId} email={session.email} />}
     </main>
   );
 }

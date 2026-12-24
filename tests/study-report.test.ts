@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { activityGrid, monthLine } from "../lib/progress";
-import { engagementStats, median, signTestP, studyStats } from "../scripts/lib/study-stats.mjs";
+import { engagementStats, median, signTestP, studyStats, withKept } from "../scripts/lib/study-stats.mjs";
 
 describe("study report numbers", () => {
   it("median and the exact sign test", () => {
@@ -67,6 +67,32 @@ describe("study report numbers", () => {
     expect(s).toMatchObject({ finished: 2, preMean: 0.5, postMean: 2 });
     expect(s.byPosition.map((p) => p.position)).toEqual([1, 2]);
     expect(s.long).toMatchObject({ finished: 1, preMean: 1, postMean: 3, meanChange: 2 });
+  });
+
+  it("counts someone who deleted their account exactly as before", () => {
+    const items = [{ id: 1, item_set: "A", position: 1, skill: "s", safe: false }];
+    const session = { length: "short", background: "new", first_set: "A", consented_at: "2027-01-01T00:00:00Z", finished_at: "2027-01-01T01:00:00Z", feedback_useful: 5, feedback_text: null, habit_articles: "never", habit_drills: "daily" };
+    const response = { item_id: 1, phase: "pre" as const, correct: false, time_ms: 9 };
+    const attempt = { drill_id: 7, correct: true, try_number: 1, checked_first: true, created_at: "2027-01-01T00:30:00Z" };
+    const event = { drill_id: 7, kind: "debrief_finished", detail: { cards: 5, of: 5 }, created_at: "2027-01-01T00:31:00Z" };
+    const later = "2027-01-03T00:00:00Z";
+    const slugs = new Map([[7, "study-drill"]]);
+    const none = { sessions: [], responses: [], attempts: [], events: [], laterAttempts: [], practised: new Set<string>() };
+    const before = {
+      sessions: [{ user_id: "u1", ...session }],
+      responses: [{ user_id: "u1", ...response }],
+      attempts: [{ user_id: "u1", ...attempt, drill_slug: "study-drill" }],
+      events: [{ user_id: "u1", ...event, drill_slug: "study-drill" }],
+      laterAttempts: [{ user_id: "u1", created_at: later }],
+      practised: new Set(["u1"]),
+    };
+    const after = withKept(none, [{ participant_id: "p1", session, practised: true, responses: [response], attempts: [attempt], events: [event], later: [later] }], slugs);
+    const report = (rows: typeof before) => {
+      const text = JSON.stringify([studyStats({ ...rows, items, core: 7 }), engagementStats({ ...rows, now: Date.parse("2027-01-20") })]);
+      return text.replaceAll("p1", "u1");
+    };
+    expect(report(after as unknown as typeof before)).toBe(report(before));
+    expect(engagementStats({ ...after, now: Date.parse("2027-01-20") })).toMatchObject({ n: 1, readDebrief: 1, cameBack: 1 });
   });
 
   it("engagement: finished people only; going straight on isn't coming back", () => {

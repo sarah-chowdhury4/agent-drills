@@ -80,6 +80,12 @@ The study has no comparison group: a rise shows that people did better after the
 
 The study starts closed. An editor opens and closes it at the top of the review page (`/editor`), with an optional closing time. While it is closed nobody can join, the home page doesn't show its banner, and people already part-way through have 24 hours to finish.
 
+### Deleting an account
+
+People delete their own account in Account settings (`/account`), after entering their password. The account and everything linked to it are erased. Study data stays under a random ID with nothing that identifies the person, so the study report doesn't change (`keep_study_data()` in [migrations](migrations/20261224200000_keep_study_data.sql)). Editor accounts can't be deleted there. Deleting a user with the AWS CLI erases their study data too.
+
+This is the only place the website uses the backend's admin access ([lib/delete-account.ts](lib/delete-account.ts)). It acts only on the account the caller's own session and password belong to.
+
 ### Demo account
 
 `npm run demo-account` creates a verified player account for reviewers (default `judge-demo@example.com`, or `-- --email <address>`). The password is random and written only to `local/demo-account.json`, which git ignores; the script never prints it. Run it again with `-- --reset` for a new password. For a deployed backend, set `AMPLIFY_BACKEND_URL` and `AWS_REGION` first, as for `npm run seed`.

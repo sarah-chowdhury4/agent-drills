@@ -9,7 +9,7 @@ import { writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { serviceClient } from './lib/service-client.mjs'
 import { CORE_ITEMS } from './lib/assessment-rules.mjs'
-import { HABITS, engagementStats, studyStats } from './lib/study-stats.mjs'
+import { HABITS, engagementStats, studyStats, withKept } from './lib/study-stats.mjs'
 
 const { values: opts } = parseArgs({
   options: {
@@ -70,8 +70,12 @@ const events = (
 // Any drill, not only the study's: this is about coming back.
 const laterAttempts = ids.size ? await must(db.from('attempts').select('user_id, created_at').in('user_id', [...ids]), 'reading later practice') : []
 
-const s = studyStats({ sessions, responses, items, attempts, events, practised, core: CORE_ITEMS })
-const e = engagementStats({ sessions, events, laterAttempts, now: Date.now() })
+// People who have deleted their account since: their study data, without who they were.
+const kept = await must(db.from('study_kept').select('*'), 'reading the study data of deleted accounts')
+const all = withKept({ sessions, responses, attempts, events, laterAttempts, practised }, kept, slugById)
+
+const s = studyStats({ ...all, items, core: CORE_ITEMS })
+const e = engagementStats({ ...all, now: Date.now() })
 const num = (x, d = 1) => (x == null ? '–' : Number(x).toFixed(d))
 const pct = (x) => (x == null ? '–' : `${Math.round(x * 100)}%`)
 const secs = (ms) => (ms == null ? '–' : `${(ms / 1000).toFixed(1)} s`)

@@ -273,6 +273,7 @@ function Consent({ busy, offerLong, onStart }: { busy: boolean; offerLong: boole
           <li>We record your answers, how long each took, what you pick below, and your optional feedback, linked to your account.</li>
           <li>We also record what you do in the drills, such as opening a file, reading the explanation or opening an article, and whether you play more drills after the study.</li>
           <li>Results are reported only as totals and medians across everyone. Nobody is named.</li>
+          <li>We keep the results after the study, with no set end date, and may use the totals to tell people about AgentDrills.</li>
           <li>The questions give no feedback; the drills do. Take your time: there&apos;s no penalty for it.</li>
           <li>Taking part is voluntary. You can stop at any time.</li>
           <li>If you delete your account, your study answers stay, with nothing that identifies you.</li>

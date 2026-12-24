@@ -33,7 +33,8 @@ export default function PrivacyPage() {
         <p>
           The study also stores the role and session length you pick, your answers to its questions, how long each took, and your optional feedback. We
           also count what people did in the drills, and whether they came back to play more. Results are only
-          reported as totals and medians across everyone. Nobody is named.
+          reported as totals and medians across everyone. Nobody is named. We keep the results after the study, with no set end date, and may use the
+          totals to tell people about AgentDrills.
         </p>
       </section>
 

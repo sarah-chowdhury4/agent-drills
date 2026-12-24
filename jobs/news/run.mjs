@@ -15,10 +15,10 @@ import { readFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { serviceClient } from '../../scripts/lib/service-client.mjs'
 import { addUsage, costUsd, pricesFor } from '../generate/cost.mjs'
-import { MAX_LINK_LENGTH, linkBatches } from './batches.mjs'
 import { BATCH_SIZE, SYSTEM_PROMPT, checkMessage, checkSchema, decisions, slugify } from './check.mjs'
 import { fetchJina, fetchText, parseFeed, parseJinaArticle, parseJinaListing } from './fetch.mjs'
 import { keywordReason } from './filter.mjs'
+import { storedUrls } from './stored.mjs'
 
 // Some sites answer slowly or not at all over IPv6 from some networks; IPv4 first avoids a timeout.
 dns.setDefaultResultOrder('ipv4first')
@@ -57,13 +57,9 @@ async function must(query, what) {
   return res.data
 }
 
-async function knownUrls(urls) {
-  const known = new Set()
-  for (const batch of linkBatches(urls)) {
-    for (const r of await must(db.from('news_items').select('url').in('url', batch), 'reading known articles')) known.add(r.url)
-  }
-  return known
-}
+const known = dryRun
+  ? new Set()
+  : await storedUrls((after) => must(db.from('news_items').select('id, url').gt('id', after).order('id').limit(1000), 'reading known articles'))
 
 const notes = []
 const counts = { fetched: 0, new: 0, checked: 0, relevant: 0 }
@@ -79,8 +75,7 @@ for (const src of sources) {
     if (src.feed) {
       items = parseFeed(await fetchText(src.feed))
     } else {
-      const links = parseJinaListing(await fetchJina(src.listing), src.link_pattern).filter((l) => l.url.length <= MAX_LINK_LENGTH)
-      const known = dryRun ? new Set() : await knownUrls(links.map((l) => l.url))
+      const links = parseJinaListing(await fetchJina(src.listing), src.link_pattern)
       items = []
       for (const l of links.filter((x) => !known.has(x.url))) {
         if (jinaArticles >= JINA_ARTICLES_PER_RUN) break
@@ -89,7 +84,7 @@ for (const src of sources) {
         items.push({ title: a.title || l.title, url: l.url, published: a.published, text: a.text })
       }
     }
-    const recent = items.filter((i) => i.url.length <= MAX_LINK_LENGTH && (!i.published || i.published.getTime() >= cutoff))
+    const recent = items.filter((i) => !i.published || i.published.getTime() >= cutoff)
     counts.fetched += recent.length
     for (const i of recent) fresh.push({ ...i, source: src.name })
     console.log(`  ${src.name}: ${recent.length} recent of ${items.length}`)
@@ -102,7 +97,6 @@ for (const src of sources) {
 // 2. Drop articles already stored and those the keyword filter rejects.
 const byUrl = new Map()
 for (const i of fresh) if (!byUrl.has(i.url)) byUrl.set(i.url, i)
-const known = dryRun ? new Set() : await knownUrls([...byUrl.keys()])
 const candidates = [...byUrl.values()].filter((i) => !known.has(i.url) && keywordReason(i))
 console.log(`news: ${counts.fetched} recent articles, ${candidates.length} new ones pass the keyword filter`)
 

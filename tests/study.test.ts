@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { STUDY_DRILLS, shuffledItems, testItems, studyAccess, studyStep, type AssessmentItem, type StudySession } from "../lib/study";
+import { STUDY_DRILLS, shuffledItems, testItems, studyAccess, studyInvite, studyStep, type AssessmentItem, type StudySession } from "../lib/study";
 import { loadDrillFiles } from "../scripts/lib/drill-files.mjs";
 import { joinDrill, splitDrill } from "../scripts/lib/drill-rules.mjs";
 
@@ -73,6 +73,15 @@ describe("study path", () => {
     expect(studyAccess(status(false, true), session("A"))).toBe("finish-up");
     expect(studyAccess(status(false, false), session("A"))).toBe("closed");
     expect(studyAccess(status(false, false), session("A", true))).toBe("go");
+  });
+
+  it("the home page's banner: join, carry on, or nothing once finished or closed", () => {
+    const open = { open: true, accepts_answers: true };
+    const closing = { open: false, accepts_answers: true };
+    const closed = { open: false, accepts_answers: false };
+    expect([open, closing, closed].map((s) => studyInvite(s, null))).toEqual(["join", null, null]);
+    expect([open, closing, closed].map((s) => studyInvite(s, { finished_at: null }))).toEqual(["carry-on", "carry-on", null]);
+    expect([open, closing, closed].map((s) => studyInvite(s, { finished_at: "2027-01-02" }))).toEqual([null, null, null]);
   });
 
   it("a study drill's title gives nothing away; its headline is in the answer, not the row players read", () => {

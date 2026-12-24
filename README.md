@@ -78,7 +78,7 @@ The report also covers engagement: who read a drill's explanation to the end, wh
 
 The study has no comparison group: a rise shows that people did better after the drills, not that the drills caused it.
 
-The study starts closed. An editor opens and closes it at the top of the review page (`/editor`), with an optional closing time. While it is closed nobody can join, the home page doesn't show it, and people already part-way through have 24 hours to finish.
+The study starts closed. An editor opens and closes it at the top of the review page (`/editor`), with an optional closing time. While it is closed nobody can join, the home page doesn't show its banner, and people already part-way through have 24 hours to finish.
 
 ### Demo account
 

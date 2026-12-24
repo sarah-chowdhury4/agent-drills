@@ -82,6 +82,14 @@ export function studyAccess(status: StudyStatus, session: StudySession | null): 
   return session && status.accepts_answers ? "finish-up" : "closed";
 }
 
+/** What the home page's banner offers: joining, carrying on, or nothing (closed, or already finished). */
+export type StudyInvite = "join" | "carry-on" | null;
+export function studyInvite(status: Pick<StudyStatus, "open" | "accepts_answers">, own: { finished_at: string | null } | null): StudyInvite {
+  if (own?.finished_at) return null;
+  if (own) return status.accepts_answers ? "carry-on" : null;
+  return status.open ? "join" : null;
+}
+
 /** A date and time in the reader's own time zone, such as "Wed, Dec 30, 6:00 PM". */
 export function formatWhen(iso: string): string {
   return new Date(iso).toLocaleString("en-US", { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });

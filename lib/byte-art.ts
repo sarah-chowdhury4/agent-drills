@@ -161,7 +161,7 @@ export function drawStream(box: HTMLElement, canvas: HTMLCanvasElement, face: El
   const measure = () => {
     const f = face.getBoundingClientRect();
     const b = box.getBoundingClientRect();
-    place = { x: f.left - b.left + f.width * 0.28, top: f.top - b.top + f.height * 0.39, height: f.height };
+    place = { x: f.left - b.left + f.width * 0.12, top: f.top - b.top + f.height * 0.27, height: f.height };
   };
 
   const draw = () => {
@@ -171,7 +171,7 @@ export function drawStream(box: HTMLElement, canvas: HTMLCanvasElement, face: El
     const css = getComputedStyle(document.documentElement);
     const [ink, ground, muted, red, redInk] = ["--foreground", "--background", "--muted", "--red", "--red-ink"].map((v) => css.getPropertyValue(v).trim());
     const { x: faceX, top: faceTop } = place;
-    const lane = (place.height * 0.52) / lines.length;
+    const lane = (place.height * 0.68) / lines.length;
     const gap = lines.length > 1 ? (h - lane * 1.6) / (lines.length - 1) : 0;
     const fontSize = w < 600 ? 13 : Math.min(21, 14 + w / 320);
     const cell = Math.round(fontSize * 0.72);

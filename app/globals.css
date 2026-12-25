@@ -110,32 +110,52 @@ body {
   }
 }
 
-/* Changes the eye's shape, not its scale: browsers squash a scaled eye as a picture, with jagged edges. */
-@keyframes blink {
-  94% {
-    ry: 38px;
-  }
-  97% {
-    ry: 3px;
-  }
-}
-@keyframes blink-pupil {
-  94% {
-    ry: 26px;
-  }
-  95.8%,
-  98.2% {
-    ry: 0;
-  }
-}
-@keyframes blink-shine {
+/* Two lids meet over each eye, then a line shows. They change size, not scale: browsers stretch a
+   scaled shape as a picture, with jagged edges. */
+@keyframes lid-top {
   94%,
   100% {
-    r: 7px;
+    height: 0;
   }
-  95%,
-  99% {
-    r: 0;
+  96%,
+  98% {
+    height: 50px;
+  }
+}
+@keyframes lid-bottom {
+  94%,
+  100% {
+    y: 195px;
+    height: 0;
+  }
+  96%,
+  98% {
+    y: 156px;
+    height: 39px;
+  }
+}
+@keyframes shut {
+  0%,
+  95.3%,
+  98.7%,
+  100% {
+    visibility: hidden;
+  }
+  95.4%,
+  98.6% {
+    visibility: visible;
+  }
+}
+@keyframes pupil-gone {
+  0%,
+  94.7%,
+  98.5%,
+  100% {
+    visibility: visible;
+  }
+  94.8%,
+  98.4% {
+    visibility: hidden;
   }
 }
 
@@ -490,7 +510,7 @@ html[data-opening] #page {
     top: 50%;
     right: clamp(16px, 7vw, 150px);
     height: auto;
-    transform: translateY(-54%);
+    transform: translateY(-62%);
   }
   .stream-big {
     height: clamp(300px, 38vw, 560px);
@@ -504,21 +524,23 @@ html[data-opening] #page {
   .stream-small svg {
     width: clamp(84px, 11vw, 150px);
   }
-  /* The agent (app/agent-face.tsx) turns towards the pointer: its features slide, its pupils a little further. */
+  /* The agent (app/agent-face.tsx) turns towards the pointer: its eyes slide, their pupils a little further. */
   .face-look {
-    transform: translate(calc(var(--look-x, 0) * 9px), calc(var(--look-y, 0) * 8px));
+    transform: translate(calc(var(--look-x, 0) * 9px), calc(var(--look-y, 0) * 7px));
   }
   .face-pupil {
-    transform: translate(calc(var(--look-x, 0) * 8px), calc(var(--look-y, 0) * 9px));
+    transform: translate(calc(var(--look-x, 0) * 3.5px), calc(var(--look-y, 0) * 4px));
+    animation: pupil-gone 5s infinite;
   }
-  .face-eye {
-    animation: blink 5s infinite;
+  .face-lid-top {
+    animation: lid-top 5s infinite;
   }
-  .face-iris {
-    animation: blink-pupil 5s infinite;
+  .face-lid-bottom {
+    animation: lid-bottom 5s infinite;
   }
-  .face-shine {
-    animation: blink-shine 5s infinite;
+  .face-shut {
+    visibility: hidden;
+    animation: shut 5s infinite;
   }
   .face-cross {
     visibility: hidden;
@@ -528,14 +550,9 @@ html[data-opening] #page {
     animation: knock 0.5s ease-out;
   }
   .stream[data-hit] .face-open {
-    visibility: hidden;
+    display: none;
   }
   .stream[data-hit] .face-cross {
     visibility: visible;
-  }
-  .stream[data-hit] .face-mouth {
-    transform: scaleY(-1);
-    transform-box: fill-box;
-    transform-origin: center;
   }
 }

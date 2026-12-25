@@ -18,7 +18,7 @@ export function AgentGaze() {
         const look = looks.get(face) ?? { x: 0, y: 0 };
         const b = face.getBoundingClientRect();
         const dx = pointer ? pointer.x - b.left - b.width / 2 : 0;
-        const dy = pointer ? pointer.y - b.top - b.height * 0.56 : 0;
+        const dy = pointer ? pointer.y - b.top - b.height * 0.65 : 0;
         const far = Math.max(REACH, Math.hypot(dx, dy));
         const x = look.x + (dx / far - look.x) * 0.18;
         const y = look.y + (dy / far - look.y) * 0.18;

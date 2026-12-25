@@ -41,7 +41,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <header className="border-b border-line">
           <div className="wrap flex min-h-[calc(var(--header)-1px)] flex-wrap items-center justify-between gap-x-6 py-2">
             <Link href="/" className="flex min-h-11 items-center gap-2.5 text-[19px] font-semibold tracking-tight">
-              <AgentFace className="h-[34px] w-9" />
+              <AgentFace className="h-10 w-[33px]" />
               AgentDrills
             </Link>
             <nav aria-label="Main" className="-mx-3 flex flex-wrap items-center sm:mx-0 sm:gap-1">

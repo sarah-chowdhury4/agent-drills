@@ -28,9 +28,9 @@ describe("the stream's lines", () => {
     const lanes = createLanes(lines, own ? undefined : poison, () => noise(n++, seed));
     return Array.from({ length: 3000 }, (_, i) => {
       const tick = 40 + i;
-      const spooked = lanes.step(tick, CELLS);
+      const hit = lanes.step(tick, CELLS);
       const rows = lines.map((_, l) => Array.from({ length: CELLS }, (_, c) => lanes.at(l, c - lanes.offsetOf(l, tick), tick)));
-      return { spooked, rows, red: rows.flatMap((row, l) => (row.some((x) => x.red) ? [l] : [])) };
+      return { hit, rows, red: rows.flatMap((row, l) => (row.some((x) => x.red) ? [l] : [])) };
     });
   }
 
@@ -44,11 +44,11 @@ describe("the stream's lines", () => {
     }
   });
 
-  it("spooks the agent only while a red line is reaching it", () => {
+  it("hits the agent only while a red line is reaching it", () => {
     const frames = run(4);
-    expect(frames.some((f) => f.spooked)).toBe(true);
-    for (const f of frames) if (f.spooked) expect(f.red).toHaveLength(1);
-    for (const f of frames) if (f.rows.some((row) => row[CELLS - 1].red && row[CELLS - 1].ch !== " ")) expect(f.spooked).toBe(true);
+    expect(frames.some((f) => f.hit)).toBe(true);
+    for (const f of frames) if (f.hit) expect(f.red).toHaveLength(1);
+    for (const f of frames) if (f.rows.some((row) => row[CELLS - 1].red && row[CELLS - 1].ch !== " ")) expect(f.hit).toBe(true);
   });
 
   it("only ever shows whole messages", () => {

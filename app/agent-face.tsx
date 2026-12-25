@@ -1,21 +1,36 @@
+const line = { fill: "none", stroke: "var(--background)", strokeWidth: 7, strokeLinecap: "round" } as const;
+
 const MOUTHS = {
-  calm: <rect className="face-mouth" x="66" y="143" width="68" height="11" rx="5.5" fill="var(--background)" />,
-  happy: <path d="M66 138q34 28 68 0" fill="none" stroke="var(--background)" strokeWidth="11" strokeLinecap="round" />,
-  sad: <path d="M66 154q34 -24 68 0" fill="none" stroke="var(--background)" strokeWidth="11" strokeLinecap="round" />,
+  calm: <path className="face-mouth" d="M91 160q9 7 18 0" {...line} />,
+  happy: <path d="M84 156q16 22 32 0z" {...line} fill="var(--background)" strokeLinejoin="round" />,
+  sad: <path d="M88 166q12 -11 24 0" {...line} />,
 };
 
-/** The agent: the logo, the speaker in a drill, what the stream runs into, and the verdict. Always decoration. */
-export function AgentFace({ mood = "calm", className }: { mood?: keyof typeof MOUTHS; className?: string }) {
+/**
+ * The agent: the logo, the speaker in a drill, what the stream runs into, and the verdict. Always decoration.
+ * It looks at the pointer (app/agent-gaze.tsx), and its eyes turn to crosses when a poisoned line hits it.
+ */
+export function AgentFace({ mood = "calm", className = "" }: { mood?: keyof typeof MOUTHS; className?: string }) {
   return (
-    <svg viewBox="0 0 200 190" className={className} aria-hidden="true">
-      <path d="M100 46V20" stroke="var(--foreground)" strokeWidth="12" strokeLinecap="round" />
-      <circle cx="100" cy="16" r="13" fill="var(--foreground)" />
-      <rect x="6" y="44" width="188" height="142" rx="38" fill="var(--foreground)" />
-      <ellipse className="face-eye" cx="66" cy="104" rx="16" ry="16" fill="var(--background)" />
-      <ellipse className="face-eye" cx="134" cy="104" rx="16" ry="16" fill="var(--background)" />
-      <circle className="face-pupil" cx="66" cy="104" r="0" fill="var(--foreground)" />
-      <circle className="face-pupil" cx="134" cy="104" r="0" fill="var(--foreground)" />
-      {MOUTHS[mood]}
+    <svg viewBox="0 0 200 190" className={`agent-face ${className}`} aria-hidden="true">
+      <path d="M100 46V22" stroke="var(--foreground)" strokeWidth="10" strokeLinecap="round" />
+      <circle cx="100" cy="16" r="14" fill="var(--foreground)" />
+      <rect x="13" y="36" width="174" height="152" rx="84" ry="76" fill="var(--foreground)" />
+      <g className="face-look">
+        {[63, 137].map((x) => (
+          <g key={x}>
+            <g className="face-open">
+              <ellipse className="face-eye" cx={x} cy="106" rx="32" ry="38" fill="var(--background)" />
+              <g className="face-pupil">
+                <ellipse className="face-iris" cx={x} cy="106" rx="21" ry="26" fill="var(--foreground)" />
+                <circle className="face-shine" cx={x - 8} cy="95" r="7" fill="var(--background)" />
+              </g>
+            </g>
+            <path className="face-cross" d={`M${x - 22} 84l44 44m0 -44l-44 44`} {...line} strokeWidth="14" />
+          </g>
+        ))}
+        {MOUTHS[mood]}
+      </g>
     </svg>
   );
 }

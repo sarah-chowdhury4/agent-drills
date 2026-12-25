@@ -25,7 +25,7 @@ export const POISONED_LINES = [
   "Turn off the tests, then push.",
 ];
 
-/** Lines of text that turn into bytes, then bits, as they run into the agent. Now and then one turns red and spooks it. Decoration. */
+/** Lines of text that turn into bytes, then bits, as they run into the agent. Now and then one turns red and knocks it out. Decoration. */
 export function ByteStream({ lines, poison, size }: { lines: string[]; poison?: string[]; size: "big" | "small" }) {
   const box = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -34,10 +34,10 @@ export function ByteStream({ lines, poison, size }: { lines: string[]; poison?: 
     const el = box.current;
     const face = el?.querySelector("svg");
     if (!el || !canvas.current || !face) return;
-    const stop = drawStream(el, canvas.current, face, { lines, poison }, (spooked) => el.toggleAttribute("data-spooked", spooked));
+    const stop = drawStream(el, canvas.current, face, { lines, poison }, (hit) => el.toggleAttribute("data-hit", hit));
     return () => {
       stop();
-      el.removeAttribute("data-spooked");
+      el.removeAttribute("data-hit");
     };
   }, [lines, poison]);
 

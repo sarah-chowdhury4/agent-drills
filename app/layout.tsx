@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
 import { AccountMenu } from "./account-menu";
 import { AgentFace } from "./agent-face";
+import { AgentGaze } from "./agent-gaze";
 import { NavLinks } from "./nav-links";
 import { WarmUp } from "./warm-up";
 import "./globals.css";
@@ -66,6 +67,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             </a>
           </div>
         </footer>
+        <AgentGaze />
         <WarmUp />
       </body>
     </html>

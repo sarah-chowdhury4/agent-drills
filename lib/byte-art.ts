@@ -144,14 +144,15 @@ export function createLanes(lines: string[], poison?: string[], random: () => nu
 
 /**
  * One character per cell. Each cell turns from text to a hex digit to a bit as it nears the agent's
- * face, and back into text near the pointer. `onSpook` hears when a poisoned message reaches the face and when
+ * face, and back into text near the pointer. `onHit` hears when a poisoned message reaches the face and when
  * it has passed. Drawn once, without moving, for people who ask for less motion.
  */
-export function drawStream(box: HTMLElement, canvas: HTMLCanvasElement, face: Element, text: { lines: string[]; poison?: string[] }, onSpook: (spooked: boolean) => void): () => void {
+export function drawStream(box: HTMLElement, canvas: HTMLCanvasElement, face: Element, text: { lines: string[]; poison?: string[] }, onHit: (hit: boolean) => void): () => void {
   const { lines } = text;
   const lanes = createLanes(lines, text.poison);
-  let spooked = false;
-  let place = { x: 0, top: 0, height: 0 }; // the face at rest: it jumps when spooked, and the lines shouldn't
+  let hit = false;
+  // Where the lines end: just inside its round edge.
+  let place = { x: 0, top: 0, height: 0 }; // the face at rest: it is knocked back when hit, and the lines shouldn't
   const mono = monoFont();
   let pointerX = -999;
   let pointerY = -999;
@@ -160,7 +161,7 @@ export function drawStream(box: HTMLElement, canvas: HTMLCanvasElement, face: El
   const measure = () => {
     const f = face.getBoundingClientRect();
     const b = box.getBoundingClientRect();
-    place = { x: f.left - b.left + f.width * 0.12, top: f.top - b.top + f.height * 0.27, height: f.height };
+    place = { x: f.left - b.left + f.width * 0.25, top: f.top - b.top + f.height * 0.33, height: f.height };
   };
 
   const draw = () => {
@@ -170,7 +171,7 @@ export function drawStream(box: HTMLElement, canvas: HTMLCanvasElement, face: El
     const css = getComputedStyle(document.documentElement);
     const [ink, ground, muted, red, redInk] = ["--foreground", "--background", "--muted", "--red", "--red-ink"].map((v) => css.getPropertyValue(v).trim());
     const { x: faceX, top: faceTop } = place;
-    const lane = (place.height * 0.68) / lines.length;
+    const lane = (place.height * 0.57) / lines.length;
     const gap = lines.length > 1 ? (h - lane * 1.6) / (lines.length - 1) : 0;
     const fontSize = w < 600 ? 13 : Math.min(21, 14 + w / 320);
     const cell = Math.round(fontSize * 0.72);
@@ -179,7 +180,7 @@ export function drawStream(box: HTMLElement, canvas: HTMLCanvasElement, face: El
     let now = lanes.step(tick, cells);
     // Without motion, the one drawing shows the poisoned line arriving.
     if (still()) while (!now && tick < 5000) now = lanes.step(++tick, cells);
-    if (now !== spooked) onSpook((spooked = now));
+    if (now !== hit) onHit((hit = now));
 
     lines.forEach((_, l) => {
       const from = lane * 0.8 + gap * l;

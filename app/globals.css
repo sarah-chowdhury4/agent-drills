@@ -112,32 +112,43 @@ body {
 
 /* Changes the eye's shape, not its scale: browsers squash a scaled eye as a picture, with jagged edges. */
 @keyframes blink {
-  0%,
-  94%,
-  100% {
-    ry: 16px;
+  94% {
+    ry: 38px;
   }
   97% {
-    ry: 1.6px;
+    ry: 3px;
+  }
+}
+@keyframes blink-pupil {
+  94% {
+    ry: 26px;
+  }
+  95.8%,
+  98.2% {
+    ry: 0;
+  }
+}
+@keyframes blink-shine {
+  94%,
+  100% {
+    r: 7px;
+  }
+  95%,
+  99% {
+    r: 0;
   }
 }
 
-/* A jump back from the line, then a shiver. */
-@keyframes spook {
-  15% {
-    translate: 14px -18px;
-  }
-  35% {
-    translate: 10px 0;
-  }
-  45%,
-  65%,
-  85% {
-    translate: 6px 0;
-  }
-  55%,
-  75% {
+/* Knocked back, then a wobble. */
+@keyframes knock {
+  20% {
     translate: 12px 0;
+  }
+  45% {
+    translate: -4px 0;
+  }
+  70% {
+    translate: 3px 0;
   }
 }
 
@@ -493,31 +504,38 @@ html[data-opening] #page {
   .stream-small svg {
     width: clamp(84px, 11vw, 150px);
   }
+  /* The agent (app/agent-face.tsx) turns towards the pointer: its features slide, its pupils a little further. */
+  .face-look {
+    transform: translate(calc(var(--look-x, 0) * 9px), calc(var(--look-y, 0) * 8px));
+  }
+  .face-pupil {
+    transform: translate(calc(var(--look-x, 0) * 8px), calc(var(--look-y, 0) * 9px));
+  }
   .face-eye {
     animation: blink 5s infinite;
   }
-  /* A poisoned line has reached the agent: it jumps, stares and gasps until the line has passed. */
-  .face-eye,
-  .face-pupil,
-  .face-mouth {
-    transition: all 0.12s ease-out;
+  .face-iris {
+    animation: blink-pupil 5s infinite;
   }
-  .stream[data-spooked] svg {
-    animation: spook 0.7s ease-out;
+  .face-shine {
+    animation: blink-shine 5s infinite;
   }
-  .stream[data-spooked] .face-eye {
-    animation: none;
-    rx: 25px;
-    ry: 27px;
+  .face-cross {
+    visibility: hidden;
   }
-  .stream[data-spooked] .face-pupil {
-    r: 7px;
+  /* A poisoned line is running into the agent: crosses for eyes until it has passed. */
+  .stream[data-hit] svg {
+    animation: knock 0.5s ease-out;
   }
-  .stream[data-spooked] .face-mouth {
-    x: 86px;
-    y: 142px;
-    width: 28px;
-    height: 32px;
-    rx: 14px;
+  .stream[data-hit] .face-open {
+    visibility: hidden;
+  }
+  .stream[data-hit] .face-cross {
+    visibility: visible;
+  }
+  .stream[data-hit] .face-mouth {
+    transform: scaleY(-1);
+    transform-box: fill-box;
+    transform-origin: center;
   }
 }

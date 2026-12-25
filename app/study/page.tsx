@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: "The study · AgentDrills", robots: {
 
 export default function StudyPage() {
   return (
-    <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6">
+    <main className="wrap flex-1 pb-16 pt-[clamp(28px,4vw,50px)]">
       <StudyFlow />
     </main>
   );

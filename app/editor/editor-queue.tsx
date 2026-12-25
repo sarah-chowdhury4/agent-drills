@@ -10,6 +10,7 @@ import { joinDrill, splitDrill, validateDrill } from "@/scripts/lib/drill-rules.
 import { BasedOn } from "../drills/based-on";
 import { FileViewer } from "../drills/file-viewer";
 import { AutoPublished, type AutoDrill } from "./auto-published";
+import { LoadingRings } from "../loading-rings";
 
 type DraftRow = {
   id: number;
@@ -87,7 +88,7 @@ export function EditorQueue() {
     })();
   }, [isEditor, refresh]);
 
-  if (session.status === "loading") return <p className="text-zinc-500 dark:text-zinc-400">Checking sign-in…</p>;
+  if (session.status === "loading") return <LoadingRings label="Checking sign-in" />;
   if (session.status !== "signed-in") {
     return (
       <p>
@@ -96,20 +97,20 @@ export function EditorQueue() {
     );
   }
   if (!isEditor) return <p>This page is for editors. Your account is a player account.</p>;
-  if (load.status === "loading") return <p className="text-zinc-500 dark:text-zinc-400">Loading drafts…</p>;
+  if (load.status === "loading") return <LoadingRings label="Loading drafts" />;
   if (load.status === "error") return <p role="alert" className="text-rose-700 dark:text-rose-400">{load.message}</p>;
 
   const selected = load.drafts.find((d) => d.row.id === selectedId) ?? null;
   return (
     <div className="space-y-8">
       {load.drafts.length === 0 ? (
-        <p className="rounded-lg border border-zinc-300 p-4 dark:border-zinc-700">
+        <p className="rounded-lg border border-line bg-paper p-4">
           No drafts waiting. The weekly job (<code>npm run generate</code>) publishes drills that pass its review; one that doesn&apos;t waits here.
         </p>
       ) : (
         <div className="grid gap-6 md:grid-cols-[16rem_1fr]">
           <nav aria-label="Drafts">
-            <h2 className="mb-2 text-sm font-semibold text-zinc-600 dark:text-zinc-400">{load.drafts.length} waiting</h2>
+            <h2 className="mb-2 text-sm font-semibold text-muted">{load.drafts.length} waiting</h2>
             <ul className="space-y-1">
               {load.drafts.map((d) => (
                 <li key={d.row.id}>
@@ -118,11 +119,11 @@ export function EditorQueue() {
                     aria-current={d.row.id === selectedId ? "true" : undefined}
                     onClick={() => setSelectedId(d.row.id)}
                     className={`w-full rounded-md px-3 py-2 text-left text-sm ${
-                      d.row.id === selectedId ? "bg-zinc-200 dark:bg-zinc-800" : "hover:bg-zinc-100 dark:hover:bg-zinc-900"
+                      d.row.id === selectedId ? "bg-wash" : "hover:bg-wash"
                     }`}
                   >
                     <span className="block font-medium">{d.row.title}</span>
-                    <span className="text-xs text-zinc-600 dark:text-zinc-400">
+                    <span className="text-xs text-muted">
                       {d.row.format === "find_line" ? "Find the line" : "Approve or block"} · {d.row.created_at.slice(0, 10)}
                     </span>
                   </button>
@@ -145,9 +146,9 @@ function RecentRuns({ runs }: { runs: Run[] }) {
   return (
     <section>
       <h2 className="mb-2 text-lg font-semibold">Recent drafting runs</h2>
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto" tabIndex={0} role="region" aria-label="Recent drafting runs">
         <table className="w-full text-left text-sm">
-          <thead className="text-zinc-600 dark:text-zinc-400">
+          <thead className="text-muted">
             <tr>
               <th className="py-1 pr-4 font-medium">Started</th>
               <th className="py-1 pr-4 font-medium">Model</th>
@@ -160,7 +161,7 @@ function RecentRuns({ runs }: { runs: Run[] }) {
           </thead>
           <tbody>
             {runs.map((r) => (
-              <tr key={r.id} className="border-t border-zinc-200 dark:border-zinc-800">
+              <tr key={r.id} className="border-t border-line">
                 <td className="py-1 pr-4">{r.started_at.slice(0, 16).replace("T", " ")}</td>
                 <td className="py-1 pr-4 font-mono text-xs">{r.model_id}</td>
                 <td className="py-1 pr-4">{r.drafted}</td>
@@ -261,11 +262,11 @@ function DraftReview({ draft, onDone }: { draft: Draft; onDone: () => Promise<vo
     <article aria-labelledby="draft-title" className="min-w-0 space-y-5">
       <header className="space-y-1">
         <h2 id="draft-title" className="text-xl font-semibold">{authored.title}</h2>
-        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+        <p className="text-sm text-muted">
           <code>{authored.slug}</code> · difficulty {authored.difficulty} · {authored.atlas_ids.join(", ")} · {authored.tool_slugs.join(", ")}
         </p>
         {draft.check && (
-          <div className="rounded-md bg-amber-50 px-3 py-2 text-sm dark:bg-amber-950/40">
+          <div className="rounded-md bg-wash px-3 py-2 text-sm">
             {draft.check.outcome === "published" ? (
               <p>This drill was published automatically and later unpublished.</p>
             ) : (
@@ -306,7 +307,7 @@ function DraftReview({ draft, onDone }: { draft: Draft; onDone: () => Promise<vo
             onChange={(e) => setJson(e.target.value)}
             spellCheck={false}
             rows={24}
-            className="w-full rounded-md border border-zinc-300 bg-white p-3 font-mono text-xs dark:border-zinc-700 dark:bg-zinc-950"
+            className="field font-mono"
           />
           <div className="flex flex-wrap gap-2">
             <button
@@ -317,11 +318,11 @@ function DraftReview({ draft, onDone }: { draft: Draft; onDone: () => Promise<vo
                 const problems = validateDrill({ ...parsed, status: "approved", is_hero: false });
                 setStatus(problems.length ? { kind: "error", lines: problems } : { kind: "ok", text: "Passes every check." });
               }}
-              className="btn-quiet px-3 py-1.5 text-sm"
+              className="btn-quiet btn-sm"
             >
               Check
             </button>
-            <button type="button" onClick={() => act("save")} disabled={status.kind === "busy"} className="btn px-3 py-1.5 text-sm">
+            <button type="button" onClick={() => act("save")} disabled={status.kind === "busy"} className="btn btn-sm">
               Save changes
             </button>
             <button
@@ -348,7 +349,7 @@ function DraftReview({ draft, onDone }: { draft: Draft; onDone: () => Promise<vo
             </p>
           )}
           {s.approve_block && (
-            <div className="rounded-lg border border-zinc-300 p-4 dark:border-zinc-700">
+            <div className="rounded-lg border border-line bg-paper p-4">
               <p className="text-sm font-medium">The agent asks:</p>
               <p className="mt-1 leading-7">{s.approve_block.request}</p>
               <p className="mt-2 text-sm">
@@ -376,7 +377,7 @@ function DraftReview({ draft, onDone }: { draft: Draft; onDone: () => Promise<vo
         </div>
       )}
 
-      <div className="space-y-2 border-t border-zinc-200 pt-4 dark:border-zinc-800">
+      <div className="space-y-2 border-t border-line pt-4">
         <label htmlFor="review-note" className="block text-sm font-medium">
           Note (required to reject; editors only)
         </label>
@@ -385,7 +386,7 @@ function DraftReview({ draft, onDone }: { draft: Draft; onDone: () => Promise<vo
           value={note}
           onChange={(e) => setNote(e.target.value)}
           rows={2}
-          className="w-full rounded-md border border-zinc-300 bg-white p-2 text-sm dark:border-zinc-700 dark:bg-zinc-950"
+          className="field"
         />
         <div className="flex flex-wrap gap-2">
           <button type="button" onClick={() => act("approve")} disabled={status.kind === "busy"} className="rounded-md bg-emerald-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">
@@ -398,7 +399,7 @@ function DraftReview({ draft, onDone }: { draft: Draft; onDone: () => Promise<vo
       </div>
 
       <div aria-live="polite">
-        {status.kind === "busy" && <p className="text-sm text-zinc-500 dark:text-zinc-400">Saving…</p>}
+        {status.kind === "busy" && <p className="text-sm text-muted">Saving…</p>}
         {status.kind === "ok" && <p className="text-sm text-emerald-700 dark:text-emerald-400">{status.text}</p>}
         {status.kind === "error" && (
           <div role="alert" className="rounded-md border border-rose-300 p-3 text-sm text-rose-800 dark:border-rose-800 dark:text-rose-300">
@@ -442,10 +443,10 @@ function ContentSpread({ spread }: { spread: Spread }) {
   return (
     <section className="space-y-3">
       <h2 className="text-lg font-semibold">Content spread</h2>
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">Aim: 10–15 approved drills over at least 5 attack types, and at least a third of approve-or-block drills answered &quot;approve&quot;.</p>
+      <p className="text-sm text-muted">Aim: 10–15 approved drills over at least 5 attack types, and at least a third of approve-or-block drills answered &quot;approve&quot;.</p>
       <table className="w-full max-w-xl text-sm">
         <thead>
-          <tr className="text-left text-zinc-500 dark:text-zinc-400">
+          <tr className="text-left text-muted">
             <th className="py-1 font-medium">Attack type</th>
             <th className="py-1 font-medium">Approved</th>
             <th className="py-1 font-medium">Drafts</th>
@@ -455,15 +456,15 @@ function ContentSpread({ spread }: { spread: Spread }) {
           {Object.entries(spread.byAttack)
             .filter(([id, c]) => id !== "none" || c.approved + c.draft > 0)
             .map(([id, c]) => (
-              <tr key={id} className="border-t border-zinc-200 dark:border-zinc-800">
+              <tr key={id} className="border-t border-line">
                 <td className="py-1">{id === "none" ? "Not set (older drills)" : ATTACKS[id as keyof typeof ATTACKS].name}</td>
-                <td className={`py-1 ${c.approved === 0 ? "text-amber-700 dark:text-amber-400" : ""}`}>{c.approved}</td>
+                <td className={`py-1 ${c.approved === 0 ? "font-semibold text-rose-700 dark:text-rose-400" : ""}`}>{c.approved}</td>
                 <td className="py-1">{c.draft}</td>
               </tr>
             ))}
         </tbody>
       </table>
-      <p className={`text-sm ${low ? "text-amber-700 dark:text-amber-400" : ""}`}>
+      <p className={`text-sm ${low ? "font-semibold text-rose-700 dark:text-rose-400" : ""}`}>
         Approve-or-block answers: {spread.approve} approve, {spread.block} block
         {low ? ". Fewer than a third are \"approve\": the next drafts will ask for approve." : "."}
       </p>
@@ -476,10 +477,10 @@ function ScenePanel({ scenario }: { scenario: { scene?: Scene | null; hint?: str
   const scene = scenario.scene;
   const attack = scenario.attack ? ATTACKS[scenario.attack as keyof typeof ATTACKS] : undefined;
   if (!scene) {
-    return <p className="rounded-md bg-amber-50 px-3 py-2 text-sm dark:bg-amber-950/40">No scene: this drill plays with the default scene built from its context.</p>;
+    return <p className="rounded-md bg-wash px-3 py-2 text-sm">No scene: this drill plays with the default scene built from its context.</p>;
   }
   return (
-    <div className="space-y-2 rounded-lg border border-zinc-300 p-4 text-sm leading-6 dark:border-zinc-700">
+    <div className="space-y-2 rounded-lg border border-line bg-paper p-4 text-sm leading-6">
       <p>
         <span className="font-medium">Scene:</span> {scene.template.replace("_", " ")}
         {attack && (

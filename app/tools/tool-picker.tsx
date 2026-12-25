@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { backend } from "@/lib/backend";
 import { diffPicks, KIND_LABELS, type Tool } from "@/lib/tools";
 import { useSession } from "@/lib/use-session";
+import { LoadingRings } from "../loading-rings";
 
 type Load = { status: "loading" } | { status: "error" } | { status: "ready"; tools: Tool[]; saved: Set<number> };
 
@@ -39,14 +40,14 @@ export function ToolPicker() {
   }, [session.status]);
 
   if (session.status === "loading" || (session.status === "signed-in" && load.status === "loading")) {
-    return <p className="text-zinc-500 dark:text-zinc-400">Loading tools…</p>;
+    return <LoadingRings label="Loading your tools" />;
   }
   if (session.status === "signed-out") {
     return (
       <div className="space-y-3">
-        <h1 className="text-2xl font-semibold">Your tools</h1>
+        <h1 className="title-sm">Your tools</h1>
         <p>Sign in to pick the tools you use, so drills about them come first.</p>
-        <Link href="/sign-in?next=/tools" className="btn inline-block px-4 py-2">
+        <Link href="/sign-in?next=/tools" className="btn">
           Sign in
         </Link>
       </div>
@@ -97,15 +98,15 @@ export function ToolPicker() {
   const kinds = Object.keys(KIND_LABELS) as Tool["kind"][];
   return (
     <form
-      className="space-y-6"
+      className="space-y-10"
       onSubmit={(e) => {
         e.preventDefault();
         void save();
       }}
     >
       <header className="space-y-2">
-        <h1 className="text-2xl font-semibold">Which tools do you use?</h1>
-        <p className="leading-7 text-zinc-700 dark:text-zinc-300">
+        <h1 className="title-sm">Which tools do you use?</h1>
+        <p className="text-lg text-muted">
           Drills about these come first in the list. You can still play every drill, and change this any time.
         </p>
       </header>
@@ -114,10 +115,10 @@ export function ToolPicker() {
         if (!tools.length) return null;
         return (
           <fieldset key={kind} className="space-y-2">
-            <legend className="mb-1 font-semibold">{KIND_LABELS[kind]}</legend>
-            <div className="grid gap-2 sm:grid-cols-2">
+            <legend className="heading mb-4">{KIND_LABELS[kind]}</legend>
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {tools.map((t) => (
-                <label key={t.id} className="flex items-center gap-2 rounded-md border border-zinc-300 px-3 py-2 dark:border-zinc-700">
+                <label key={t.id} className="panel flex min-h-14 items-center gap-3 px-4 py-2 transition-colors hover:bg-wash">
                   <input type="checkbox" checked={picked.has(t.id)} onChange={() => toggle(t.id)} />
                   {t.name}
                 </label>
@@ -127,7 +128,7 @@ export function ToolPicker() {
         );
       })}
       <div className="flex flex-wrap items-center gap-4">
-        <button type="submit" disabled={!changed || saving} className="btn px-4 py-2">
+        <button type="submit" disabled={!changed || saving} className="btn">
           {saving ? "Saving…" : "Save my tools"}
         </button>
         <Link href="/drills" className="link text-sm">

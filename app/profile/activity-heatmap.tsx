@@ -4,14 +4,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { activityGrid, activityLevel, currentStreak, monthLabels, type Day } from "@/lib/progress";
 
 // Level 0 to 4. One hue, further from the page's background with every step, in light and in dark.
-const SHADES = [
-  "bg-zinc-200 dark:bg-zinc-800",
-  "bg-emerald-500 dark:bg-emerald-800",
-  "bg-emerald-700 dark:bg-emerald-600",
-  "bg-emerald-900 dark:bg-emerald-400",
-  "bg-emerald-950 dark:bg-emerald-200",
-];
-const SQUARE = "block h-3.5 w-3.5 rounded-[3px] forced-color-adjust-none sm:h-2.5 sm:w-2.5 sm:rounded-[2px]";
+const SHADES = ["bg-(--heat-0)", "bg-(--heat-1)", "bg-(--heat-2)", "bg-(--heat-3)", "bg-(--heat-4)"];
+const SQUARE = "block h-4 w-4 rounded-[3px] forced-color-adjust-none lg:h-[17px] lg:w-[17px]";
 const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const KEYS: Record<string, [weeks: number, days: number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
 
@@ -50,8 +44,8 @@ export function ActivityHeatmap({ days, today, isNew }: { days: Day[]; today: Da
   }
 
   return (
-    <section className="space-y-3" aria-labelledby="activity">
-      <h2 id="activity" className="font-semibold">Activity in the last year</h2>
+    <section className="space-y-4" aria-labelledby="activity">
+      <h2 id="activity" className="heading">Activity in the last year</h2>
       {total === 0 ? (
         <p>{isNew ? "Your first drill will show up here." : "No answers in the last year."}</p>
       ) : (
@@ -64,15 +58,19 @@ export function ActivityHeatmap({ days, today, isNew }: { days: Day[]; today: Da
         </p>
       )}
       <div ref={scroller} className="overflow-x-auto pb-1 [color-scheme:light_dark] [scrollbar-width:thin] [scroll-padding-left:2.5rem]" onPointerLeave={() => setPicked(null)}>
-        <table role="grid" aria-label="Answers per day, one column a week" className="border-separate border-spacing-0 text-xs text-zinc-600 dark:text-zinc-400">
+        <table role="grid" aria-label="Answers per day, one column a week" className="border-separate border-spacing-0 text-sm text-muted">
           <thead>
             <tr>
               <td className="sticky left-0 z-10 bg-background" />
-              {months.map((m, i) => (
-                <th key={i} colSpan={m.weeks} scope="colgroup" className="max-w-0 whitespace-nowrap p-0 pb-1 pl-px text-left font-normal">
-                  {m.label}
-                </th>
-              ))}
+              {months.map((m, i) =>
+                m.label ? (
+                  <th key={i} colSpan={m.weeks} scope="colgroup" className="max-w-0 whitespace-nowrap p-0 pb-1 pl-px text-left font-normal">
+                    {m.label}
+                  </th>
+                ) : (
+                  <td key={i} colSpan={m.weeks} />
+                ),
+              )}
             </tr>
           </thead>
           <tbody>
@@ -101,7 +99,7 @@ export function ActivityHeatmap({ days, today, isNew }: { days: Day[]; today: Da
                       className="group p-[1.5px] outline-none"
                     >
                       <span
-                        className={`${SQUARE} ${SHADES[activityLevel(day.count)]} group-focus:outline-2 group-focus:outline-indigo-600 group-hover:outline-2 group-hover:outline-zinc-500 dark:group-focus:outline-indigo-400`}
+                        className={`${SQUARE} ${SHADES[activityLevel(day.count)]} group-focus:outline-2 group-focus:outline-(--focus) group-hover:outline-2 group-hover:outline-foreground`}
                       />
                     </td>
                   );
@@ -111,7 +109,7 @@ export function ActivityHeatmap({ days, today, isNew }: { days: Day[]; today: Da
           </tbody>
         </table>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-xs text-zinc-600 dark:text-zinc-400">
+      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm text-muted">
         {/* Screen readers get this from the square itself. */}
         <p aria-hidden="true" className={picked ? "font-medium text-foreground" : ""}>
           {picked ? describe(picked) : "Point at or tap a day to see its answers."}
@@ -124,7 +122,7 @@ export function ActivityHeatmap({ days, today, isNew }: { days: Day[]; today: Da
           More
         </p>
       </div>
-      <p className="text-xs text-zinc-600 dark:text-zinc-400">Days are in UTC.</p>
+      <p className="text-sm text-muted">Days are in UTC.</p>
     </section>
   );
 }

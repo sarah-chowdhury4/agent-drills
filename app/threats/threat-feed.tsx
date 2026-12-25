@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { ATTACKS } from "@/lib/attacks.mjs";
 import { backend } from "@/lib/backend";
 import { NEWS_COLUMNS, ago, groupNews, type NewsItem, type NewsStory } from "@/lib/news";
 import { splitWeeks, weekLabel } from "@/lib/weeks";
+import { ByteStream, DAILY_LINES } from "../byte-stream";
+import { LoadingRings } from "../loading-rings";
 import { WeekTabs } from "../week-tabs";
 
 type Practice = { slug: string; title: string };
@@ -45,73 +47,81 @@ export function ThreatFeed() {
     };
   }, []);
 
-  if (load.status === "loading") return <p className="text-zinc-500 dark:text-zinc-400">Loading threats…</p>;
+  // The newest stories run into the agent, all of them in red.
+  const stories = load.status === "ready" ? load.stories : null;
+  const lines = useMemo(() => (stories?.length ? stories.slice(0, 3).map((s) => ({ text: s.title, poisoned: true })) : DAILY_LINES.filter((l) => l.poisoned)), [stories]);
+
+  if (load.status === "loading") return <LoadingRings label="Loading threats" />;
   if (load.status === "error") {
     return (
-      <p role="alert" className="text-rose-700 dark:text-rose-400">
+      <p role="alert" className="wrap text-rose-700 dark:text-rose-400">
         We couldn&apos;t load the threats. Check your connection and reload the page.
       </p>
     );
   }
 
-  const { stories, drills, now } = load;
-  const { latest, past } = splitWeeks(stories, now, (s) => s.latest);
+  const { drills, now } = load;
+  const { latest, past } = splitWeeks(load.stories, now, (s) => s.latest);
+  const shown = showPast ? past.reduce((n, w) => n + w.rows.length, 0) : (latest?.rows.length ?? 0);
   const list = (rows: NewsStory[], heading: "h2" | "h3") => (
-    <ol className="space-y-3">
+    <ol className="space-y-3.5">
       {rows.map((story) => (
         <Story key={story.key} story={story} practice={drills.get(story.key)} now={now} heading={heading} />
       ))}
     </ol>
   );
   return (
-    <div className="space-y-6">
-      <WeekTabs path="/threats" label="Which threats" past="Past Threats" showPast={showPast} />
+    <>
+      <ByteStream lines={lines} size="small" />
+      <div className="wrap space-y-7 pt-6">
+        <WeekTabs path="/threats" label="Which threats" past="Past threats" showPast={showPast} count={shown ? `${shown} ${shown === 1 ? "threat" : "threats"}` : undefined} />
       {showPast ? (
         past.length === 0 ? (
-          <p className="text-zinc-600 dark:text-zinc-400">No past threats yet. The latest ones move here when newer ones are reported.</p>
+          <p className="text-muted">No past threats yet. The latest ones move here when newer ones are reported.</p>
         ) : (
           past.map((w) => {
             const id = `week-${w.start.toISOString().slice(0, 10)}`;
             return (
-              <section key={id} className="space-y-2" aria-labelledby={id}>
-                <h2 id={id} className="font-semibold">Week of {weekLabel(w.start, now)}</h2>
+              <section key={id} className="space-y-3.5" aria-labelledby={id}>
+                <h2 id={id} className="text-[19px] font-medium">Week of {weekLabel(w.start, now)}</h2>
                 {list(w.rows, "h3")}
               </section>
             );
           })
         )
       ) : latest === null ? (
-        <p className="text-zinc-600 dark:text-zinc-400">No threats collected yet. New ones are added every day.</p>
+        <p className="text-muted">No threats collected yet. New ones are added every day.</p>
       ) : (
         <>
           {!latest.isThisWeek && (
-            <p className="text-zinc-600 dark:text-zinc-400">
+            <p className="text-muted">
               Nothing new reported yet this week. Here are the latest threats, from the week of {weekLabel(latest.start, now)}.
             </p>
           )}
           {list(latest.rows, "h2")}
         </>
       )}
-    </div>
+      </div>
+    </>
   );
 }
 
 function Story({ story, practice, now, heading: Heading }: { story: NewsStory; practice?: Practice; now: Date; heading: "h2" | "h3" }) {
   const attack = story.attack ? ATTACKS[story.attack as keyof typeof ATTACKS] : undefined;
   return (
-    <li className="rounded-lg border border-zinc-300 p-4 dark:border-zinc-700">
-      <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
-        {attack && <span className="rounded-full bg-zinc-100 px-2 py-0.5 font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">{attack.name}</span>}
+    <li className="rounded-lg bg-paper px-6 py-5">
+      <div className="cap mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-muted">
+        {attack && <span className="font-semibold text-foreground">{attack.name}</span>}
         <span>{ago(story.latest, now)}</span>
-        {story.reports.length > 1 && <span>· covered by {story.reports.length} sources</span>}
+        {story.reports.length > 1 && <span>covered by {story.reports.length} sources</span>}
       </div>
-      <Heading className="font-medium leading-6">
-        <a href={story.reports[0].url} target="_blank" rel="noopener noreferrer" className="link-nav">
+      <Heading className="text-[clamp(20px,2vw,24px)] font-medium leading-tight tracking-tight">
+        <a href={story.reports[0].url} target="_blank" rel="noopener noreferrer" className="hover:underline">
           {story.title}
         </a>
       </Heading>
-      {story.summary && <p className="mt-1 text-sm leading-6 text-zinc-700 dark:text-zinc-300">{story.summary}</p>}
-      <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+      {story.summary && <p className="mt-2 max-w-[70ch] text-muted">{story.summary}</p>}
+      <p className="mt-2 text-sm text-muted">
         Reported by{" "}
         {story.reports.map((r, i) => (
           <span key={r.id}>
@@ -123,7 +133,7 @@ function Story({ story, practice, now, heading: Heading }: { story: NewsStory; p
         ))}
       </p>
       {practice && (
-        <Link href={`/drills/${practice.slug}`} className="btn mt-3 inline-block px-3 py-1.5 text-sm">
+        <Link href={`/drills/${practice.slug}`} className="btn btn-sm mt-3">
           Practise this: {practice.title} →
         </Link>
       )}

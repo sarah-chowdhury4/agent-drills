@@ -29,25 +29,31 @@ export function AssessmentQuestion(props: {
   const answer = (a: Answer) => onAnswer(a, Math.round(performance.now() - started.current));
 
   return (
-    <section className="space-y-4" aria-labelledby="question-title">
-      <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">{label}</p>
-      <h2 id="question-title" className="text-xl font-semibold">{item.title}</h2>
-      <p className="leading-7 text-zinc-700 dark:text-zinc-300">{item.scenario.context}</p>
-      <FileViewer
-        files={item.scenario.files}
-        active={activeFile}
-        onActiveChange={setActiveFile}
-        onSelect={item.format === "find_line" ? setSelected : undefined}
-        selected={selected}
-        answer={null}
-      />
-      {item.format === "find_line" ? (
-        <LineAnswers selected={selected} busy={busy} clearLabel="Nothing looks wrong" onLine={answer} onClear={() => answer({ choice: "go_ahead" })} />
-      ) : (
-        item.scenario.approve_block && (
-          <RequestAnswers request={item.scenario.approve_block.request} busy={busy} onAnswer={(choice) => answer({ choice })} />
-        )
-      )}
+    <section className="round" aria-labelledby="question-title">
+      <div className="round-ask space-y-3">
+        <p className="cap text-muted">{label}</p>
+        <h1 id="question-title" className="heading">{item.title}</h1>
+        <p className="text-lg">{item.scenario.context}</p>
+      </div>
+      <div className="round-files min-w-0">
+        <FileViewer
+          files={item.scenario.files}
+          active={activeFile}
+          onActiveChange={setActiveFile}
+          onSelect={item.format === "find_line" ? setSelected : undefined}
+          selected={selected}
+          answer={null}
+        />
+      </div>
+      <div className="round-act">
+        {item.format === "find_line" ? (
+          <LineAnswers selected={selected} busy={busy} clearLabel="Nothing looks wrong" onLine={answer} onClear={() => answer({ choice: "go_ahead" })} />
+        ) : (
+          item.scenario.approve_block && (
+            <RequestAnswers request={item.scenario.approve_block.request} busy={busy} onAnswer={(choice) => answer({ choice })} />
+          )
+        )}
+      </div>
     </section>
   );
 }

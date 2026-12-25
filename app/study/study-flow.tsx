@@ -25,6 +25,7 @@ import { readStudyStatus } from "@/lib/study-status";
 import { useSession } from "@/lib/use-session";
 import { DrillPlayer } from "../drills/drill-player";
 import { AssessmentQuestion } from "./assessment-question";
+import { LoadingRings } from "../loading-rings";
 
 type Load =
   | { status: "loading" }
@@ -135,7 +136,7 @@ export function StudyFlow() {
   }
 
   if (session.status === "loading" || (session.status === "signed-out" && !status && load.status !== "error") || (session.status === "signed-in" && load.status === "loading")) {
-    return <p className="text-zinc-500 dark:text-zinc-400">Loading the study…</p>;
+    return <LoadingRings label="Loading the study" />;
   }
   if (session.status === "error" || load.status === "error") {
     return (
@@ -150,7 +151,7 @@ export function StudyFlow() {
       <div className="space-y-4">
         <Intro />
         <p className="leading-7">To take part, sign in or create a free account. Your answers are saved to it, so you can stop and carry on later.</p>
-        <Link href="/sign-in?next=/study" className="btn inline-block px-4 py-2">
+        <Link href="/sign-in?next=/study" className="btn">
           Sign in to start
         </Link>
       </div>
@@ -163,7 +164,7 @@ export function StudyFlow() {
   return (
     <div className="space-y-6">
       {load.access === "finish-up" && load.finishBy && (
-        <p className="rounded-md bg-amber-50 px-4 py-3 text-sm leading-6 dark:bg-amber-950/40">
+        <p className="rounded-lg bg-wash px-4 py-3">
           The study has closed to new people. You&apos;d already started, so you can finish until {formatWhen(load.finishBy)}.
         </p>
       )}
@@ -185,8 +186,8 @@ export function StudyFlow() {
         />
       )}
       {step.at === "drill" && (
-        <div className="space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
+        <div className="space-y-6">
+          <p className="cap text-muted">
             Drill {step.number} of {step.total}. This time you get feedback, a hint and a second try.
           </p>
           <DrillPlayer key={step.slug} slug={step.slug} onFinished={() => void refresh()} />
@@ -205,9 +206,9 @@ export function StudyFlow() {
 
 function Closed({ signedIn }: { signedIn: boolean }) {
   return (
-    <div className="space-y-4">
-      <h1 className="text-2xl font-semibold">The study is closed</h1>
-      <p className="leading-7 text-zinc-700 dark:text-zinc-300">
+    <div className="max-w-3xl space-y-5">
+      <h1 className="title-sm">The study is closed</h1>
+      <p className="text-lg text-muted">
         It isn&apos;t taking answers right now. Thank you to everyone who took part. The drills are open to anyone.
       </p>
       <div className="flex flex-wrap items-center gap-4">
@@ -226,9 +227,9 @@ function Closed({ signedIn }: { signedIn: boolean }) {
 
 function Intro() {
   return (
-    <div className="space-y-3">
-      <h1 className="text-2xl font-semibold">The AgentDrills study</h1>
-      <p className="leading-7 text-zinc-700 dark:text-zinc-300">
+    <div className="max-w-3xl space-y-4">
+      <h1 className="title-sm">The AgentDrills study</h1>
+      <p className="text-lg text-muted">
         Does practising on drills make people better at spotting attacks on AI coding agents? This study measures it. You answer some
         short questions, play three drills, then answer more questions. It takes 15 or 25 minutes: you choose. In some questions something is wrong; in others everything is fine.
       </p>
@@ -240,12 +241,12 @@ function Progress({ step }: { step: StudyStep }) {
   const stages = ["Questions", "Drills", "Questions", "Feedback"];
   const current = step.at === "test" ? (step.phase === "pre" ? 0 : 2) : step.at === "drill" ? 1 : 3;
   return (
-    <ol className="flex flex-wrap gap-2 text-xs" aria-label="Study progress">
+    <ol className="cap flex flex-wrap gap-2" aria-label="Study progress">
       {stages.map((s, i) => (
         <li
           key={i}
           aria-current={i === current ? "step" : undefined}
-          className={`rounded-full px-3 py-1 ${i === current ? "bg-zinc-900 text-white dark:bg-zinc-100 dark:text-zinc-900" : i < current ? "bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200" : "bg-zinc-100 text-zinc-600 dark:bg-zinc-800 dark:text-zinc-400"}`}
+          className={`rounded-[4px] px-3 py-1.5 ${i === current ? "bg-foreground text-background" : i < current ? "bg-paper text-go" : "bg-wash text-muted"}`}
         >
           {i + 1}. {s}
         </li>
@@ -260,16 +261,16 @@ function Consent({ busy, offerLong, onStart }: { busy: boolean; offerLong: boole
   const [agreed, setAgreed] = useState(false);
   return (
     <form
-      className="space-y-6"
+      className="max-w-3xl space-y-8"
       onSubmit={(e) => {
         e.preventDefault();
         if (background && length && agreed) onStart(background, length);
       }}
     >
       <Intro />
-      <section className="space-y-2 rounded-lg border border-zinc-300 p-4 text-sm leading-6 dark:border-zinc-700">
-        <h2 className="font-semibold">Before you start</h2>
-        <ul className="list-disc space-y-1 pl-5">
+      <section className="panel space-y-3 p-6">
+        <h2 className="heading">Before you start</h2>
+        <ul className="list-disc space-y-2 pl-5">
           <li>We record your answers, how long each took, what you pick below, and your optional feedback, linked to your account.</li>
           <li>We also record what you do in the drills, such as opening a file, reading the explanation or opening an article, and whether you play more drills after the study.</li>
           <li>Results are reported only as totals and medians across everyone. Nobody is named.</li>
@@ -280,35 +281,35 @@ function Consent({ busy, offerLong, onStart }: { busy: boolean; offerLong: boole
           <li>Every file is made up. Nothing you see is real or runs on your computer.</li>
         </ul>
       </section>
-      <fieldset className="space-y-2">
-        <legend className="mb-1 font-semibold">Which describes you best?</legend>
+      <fieldset>
+        <legend className="mb-2 text-lg font-medium">Which describes you best?</legend>
         {BACKGROUNDS.map((b) => (
-          <label key={b.value} className="flex items-center gap-2">
+          <label key={b.value} className="flex min-h-11 items-center gap-3">
             <input type="radio" name="background" value={b.value} checked={background === b.value} onChange={() => setBackground(b.value)} />
             {b.label}
           </label>
         ))}
       </fieldset>
       {offerLong && (
-        <fieldset className="space-y-2">
-          <legend className="mb-1 font-semibold">How much time do you have?</legend>
+        <fieldset>
+          <legend className="mb-2 text-lg font-medium">How much time do you have?</legend>
           {LENGTHS.map((l) => (
-            <label key={l.value} className="flex items-center gap-2">
+            <label key={l.value} className="flex min-h-11 items-center gap-3">
               <input type="radio" name="length" value={l.value} checked={length === l.value} onChange={() => setLength(l.value)} />
               {l.label}
             </label>
           ))}
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">Both help. Pick one you can finish; you can also stop and carry on later.</p>
+          <p className="text-sm text-muted">Both help. Pick one you can finish; you can also stop and carry on later.</p>
         </fieldset>
       )}
-      <label className="flex items-start gap-2">
-        <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-1" />
+      <label className="flex min-h-11 items-start gap-3">
+        <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} className="mt-0.5" />
         <span>I&apos;ve read the above and agree to take part.</span>
       </label>
       <button
         type="submit"
         disabled={!background || !length || !agreed || busy}
-        className="btn px-4 py-2"
+        className="btn"
       >
         {busy ? "Starting…" : "Start the study"}
       </button>
@@ -321,11 +322,11 @@ type FeedbackAnswers = { useful: number | null; text: string | null; articles: H
 /** One question on the shared habit scale. */
 function HabitQuestion({ name, legend, value, onChange }: { name: string; legend: string; value: Habit | null; onChange: (h: Habit) => void }) {
   return (
-    <fieldset className="space-y-2">
-      <legend className="mb-1">{legend}</legend>
+    <fieldset>
+      <legend className="mb-2 text-lg font-medium">{legend}</legend>
       <div className="flex flex-wrap gap-x-4 gap-y-2">
         {HABITS.map((h) => (
-          <label key={h.value} className="flex items-center gap-1">
+          <label key={h.value} className="flex min-h-11 items-center gap-2">
             <input type="radio" name={name} checked={value === h.value} onChange={() => onChange(h.value)} />
             {h.label}
           </label>
@@ -342,18 +343,18 @@ function Feedback({ busy, onFinish }: { busy: boolean; onFinish: (answers: Feedb
   const [text, setText] = useState("");
   return (
     <form
-      className="space-y-5"
+      className="max-w-3xl space-y-8"
       onSubmit={(e) => {
         e.preventDefault();
         onFinish({ useful, text: text.trim() || null, articles, drills });
       }}
     >
-      <h2 className="text-xl font-semibold">Four optional questions</h2>
-      <fieldset className="space-y-2">
-        <legend className="mb-1">How useful were the drills for you? (1 = not at all, 5 = very)</legend>
+      <h1 className="heading">Four optional questions</h1>
+      <fieldset>
+        <legend className="mb-2 text-lg font-medium">How useful were the drills for you? (1 = not at all, 5 = very)</legend>
         <div className="flex gap-3">
           {[1, 2, 3, 4, 5].map((n) => (
-            <label key={n} className="flex items-center gap-1">
+            <label key={n} className="flex min-h-11 items-center gap-2">
               <input type="radio" name="useful" checked={useful === n} onChange={() => setUseful(n)} />
               {n}
             </label>
@@ -374,14 +375,14 @@ function Feedback({ busy, onFinish }: { busy: boolean; onFinish: (answers: Feedb
           onChange={(e) => setText(e.target.value)}
           maxLength={500}
           rows={3}
-          className="block w-full rounded-md border border-zinc-300 bg-white p-2 dark:border-zinc-700 dark:bg-zinc-900"
+          className="field block"
         />
       </label>
-      <div className="flex gap-3">
-        <button type="submit" disabled={busy} className="btn px-4 py-2">
+      <div className="flex flex-wrap gap-3">
+        <button type="submit" disabled={busy} className="btn">
           {busy ? "Saving…" : "Finish and see my results"}
         </button>
-        <button type="button" disabled={busy} onClick={() => onFinish({ useful: null, text: null, articles: null, drills: null })} className="link px-2 py-2 text-sm">
+        <button type="button" disabled={busy} onClick={() => onFinish({ useful: null, text: null, articles: null, drills: null })} className="btn-quiet">
           Skip
         </button>
       </div>
@@ -397,11 +398,11 @@ function Results({ results }: { results: StudyResults | null }) {
     ["Median time per question", seconds(pre.median_ms), seconds(post.median_ms)],
   ];
   return (
-    <section className="space-y-4">
-      <h1 className="text-2xl font-semibold">Thank you for taking part</h1>
+    <section className="max-w-3xl space-y-6">
+      <h1 className="title-sm">Thank you for taking part</h1>
       {results && (
-        <table className="w-full max-w-lg text-left text-sm">
-          <thead className="text-zinc-600 dark:text-zinc-400">
+        <table className="w-full max-w-2xl text-left">
+          <thead className="text-muted">
             <tr>
               <td />
               <th scope="col" className="py-1.5 pr-4 font-semibold">Before the drills</th>
@@ -410,7 +411,7 @@ function Results({ results }: { results: StudyResults | null }) {
           </thead>
           <tbody>
             {rows(results).map(([label, before, after]) => (
-              <tr key={label} className="border-t border-zinc-200 dark:border-zinc-800">
+              <tr key={label} className="border-t border-line">
                 <th scope="row" className="py-2 pr-4 font-normal">{label}</th>
                 <td className="py-2 pr-4">{before}</td>
                 <td className="py-2">{after}</td>
@@ -419,8 +420,8 @@ function Results({ results }: { results: StudyResults | null }) {
           </tbody>
         </table>
       )}
-      <p className="leading-7 text-zinc-700 dark:text-zinc-300">Catching more threats without stopping more safe work means better judgement, not just more caution. The two sets of questions tested the same skills with different files. Your answers are saved; there&apos;s nothing more to do.</p>
-      <Link href="/drills" className="btn inline-block px-4 py-2">
+      <p className="text-lg text-muted">Catching more threats without stopping more safe work means better judgement, not just more caution. The two sets of questions tested the same skills with different files. Your answers are saved; there&apos;s nothing more to do.</p>
+      <Link href="/drills" className="btn">
         Keep practising
       </Link>
     </section>

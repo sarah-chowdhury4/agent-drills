@@ -11,13 +11,17 @@ export function AccountMenu() {
   const session = useSession();
 
   if (session.status === "loading") {
-    return <span className="text-sm text-zinc-500 dark:text-zinc-400">Checking sign-in…</span>;
+    return (
+      <span className="nav-item min-w-24">
+        <span className="sr-only">Checking sign-in…</span>
+      </span>
+    );
   }
   if (session.status === "signed-in") {
     return (
-      <div className="flex items-center gap-3 text-sm">
+      <div className="flex items-center gap-2 text-sm">
         {!session.emailVerified && (
-          <Link href="/account" className="rounded-full bg-amber-100 px-2 py-0.5 text-xs text-amber-900 dark:bg-amber-950 dark:text-amber-200">
+          <Link href="/account" className="rounded-full bg-wash px-2 py-0.5 text-xs text-foreground">
             Verify email
           </Link>
         )}
@@ -26,13 +30,13 @@ export function AccountMenu() {
     );
   }
   return (
-    <Link href="/sign-in" className="btn-quiet px-3 py-1 text-sm">
+    <Link href="/sign-in" className="nav-item text-foreground underline underline-offset-4">
       Sign in
     </Link>
   );
 }
 
-const ITEM = "link-nav block w-full px-4 py-2 text-left hover:bg-zinc-100 focus-visible:bg-zinc-100 dark:hover:bg-zinc-800 dark:focus-visible:bg-zinc-800";
+const ITEM = "flex min-h-11 w-full items-center px-4 py-2 text-left hover:bg-wash focus-visible:bg-wash focus-visible:-outline-offset-3";
 
 function ProfileMenu({ email, isEditor }: { email: string; isEditor: boolean }) {
   const router = useRouter();
@@ -89,19 +93,20 @@ function ProfileMenu({ email, isEditor }: { email: string; isEditor: boolean }) 
       <button
         ref={icon}
         type="button"
-        aria-label="Your profile and account"
+        aria-label="Profile and account"
         aria-expanded={open}
         aria-controls="profile-menu"
         onClick={() => setOpenOn(open ? null : pathname)}
-        className="btn-quiet flex h-9 w-9 items-center justify-center rounded-full p-0"
+        className="nav-item"
       >
         <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
           <circle cx="12" cy="8" r="4" />
           <path d="M4 21c0-4 3.6-6.5 8-6.5s8 2.5 8 6.5" />
         </svg>
+        <span className="hidden sm:inline">Profile</span>
       </button>
       {open && (
-        <div id="profile-menu" className="absolute right-0 z-30 mt-2 w-60 rounded-md border border-zinc-300 bg-white py-1 shadow-lg dark:border-zinc-700 dark:bg-zinc-900">
+        <div id="profile-menu" className="absolute right-0 z-30 mt-2 w-60 rounded-lg border border-edge bg-paper py-1 shadow-lg">
           <p className="truncate border-b border-zinc-200 px-4 py-2 text-xs text-zinc-600 dark:border-zinc-800 dark:text-zinc-400" title={email}>
             {email}
             {isEditor && " (editor)"}

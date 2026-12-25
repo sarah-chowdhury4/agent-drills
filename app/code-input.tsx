@@ -1,7 +1,7 @@
 /** The 6-digit code from an email. Phones offer to fill it in, and pasted spaces are dropped. */
 export function CodeInput() {
   return (
-    <label className="flex flex-col gap-1 text-sm">
+    <label className="flex flex-col gap-1.5">
       6-digit code
       <input
         name="code"
@@ -11,7 +11,7 @@ export function CodeInput() {
         pattern="\s*(\d\s*){6}"
         title="The 6 digits from the email"
         required
-        className="rounded-md border border-zinc-300 px-3 py-2 text-base tracking-widest dark:border-zinc-700 dark:bg-zinc-950"
+        className="field font-mono text-xl tracking-[0.3em]"
       />
     </label>
   );

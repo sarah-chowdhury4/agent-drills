@@ -25,7 +25,7 @@ const MESSAGES: Record<string, string> = {
 };
 
 const UNREACHABLE = "We couldn't reach the server. Check your connection and try again.";
-const INPUT = "rounded-md border border-zinc-300 px-3 py-2 text-base dark:border-zinc-700 dark:bg-zinc-950";
+const INPUT = "field";
 
 function friendly(code: string | undefined): string {
   return (code && MESSAGES[code]) || "Something went wrong. Try again.";
@@ -141,21 +141,21 @@ export default function SignInPage() {
   if (session.status === "signed-in" && !waiting && !busy) {
     return (
       <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-4 px-6 py-16">
-        <h1 className="text-2xl font-semibold">You&apos;re signed in</h1>
-        <p className="text-sm text-zinc-700 dark:text-zinc-300">
+        <h1 className="title-sm">You&apos;re signed in</h1>
+        <p className="text-muted">
           Signed in as <strong>{session.email}</strong>.
           {!session.emailVerified && " Your email isn't verified yet."}
         </p>
-        <div className="flex gap-4 text-sm">
+        <div className="flex gap-5">
           {next && (
             <Link href={next} className="link font-medium">
               Continue
             </Link>
           )}
-          <Link href="/drills" className="link">
+          <Link href="/drills" className="link inline-flex min-h-11 items-center">
             Go to drills
           </Link>
-          <Link href="/account" className="link">
+          <Link href="/account" className="link inline-flex min-h-11 items-center">
             {session.emailVerified ? "Your account" : "Verify your email"}
           </Link>
         </div>
@@ -163,7 +163,7 @@ export default function SignInPage() {
     );
   }
   const alert = error && (
-    <p role="alert" className="rounded-md bg-red-50 px-3 py-2 text-sm text-red-800 dark:bg-red-950 dark:text-red-200">
+    <p role="alert" className="rounded-md bg-rose-50 px-3 py-2 text-rose-700 dark:bg-rose-950 dark:text-rose-200">
       {error}
     </p>
   );
@@ -171,8 +171,8 @@ export default function SignInPage() {
     const reset = waiting.for === "reset";
     return (
       <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-6 py-16">
-        <h1 className="text-2xl font-semibold">{reset ? "Choose a new password" : "Check your email"}</h1>
-        <p className="text-sm text-zinc-700 dark:text-zinc-300">
+        <h1 className="title-sm">{reset ? "Choose a new password" : "Check your email"}</h1>
+        <p className="text-muted">
           {reset ? (
             <>
               If <strong>{waiting.email}</strong> has an account, we&apos;ve sent it a 6-digit code.
@@ -187,24 +187,24 @@ export default function SignInPage() {
         <form onSubmit={onCode} className="flex flex-col gap-4">
           <CodeInput />
           {reset && (
-            <label className="flex flex-col gap-1 text-sm">
+            <label className="flex flex-col gap-1.5">
               New password
               <input name="password" type="password" autoComplete="new-password" minLength={10} required className={INPUT} />
-              <span className="text-xs text-zinc-500 dark:text-zinc-400">At least 10 characters.</span>
+              <span className="text-sm text-muted">At least 10 characters.</span>
             </label>
           )}
           {alert}
-          <button type="submit" disabled={busy} className="btn px-4 py-2">
+          <button type="submit" disabled={busy} className="btn">
             {busy ? "Please wait…" : reset ? "Change password" : "Verify email"}
           </button>
         </form>
         {resent && (
-          <p role="status" className="text-sm text-zinc-600 dark:text-zinc-400">
+          <p role="status" className="text-sm text-muted">
             Sent again. Use the code in the newest email.
           </p>
         )}
-        <div className="flex flex-col items-center gap-3 text-sm">
-          <button type="button" onClick={resend} className="link">
+        <div className="flex flex-col items-center gap-1">
+          <button type="button" onClick={resend} className="link inline-flex min-h-11 items-center">
             Send a new code
           </button>
           <button
@@ -213,7 +213,7 @@ export default function SignInPage() {
               setWaiting(null);
               switchTo("sign-in");
             }}
-            className="link"
+            className="link inline-flex min-h-11 items-center"
           >
             Back to sign in
           </button>
@@ -223,10 +223,10 @@ export default function SignInPage() {
   }
   return (
     <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center gap-6 px-6 py-16">
-      <h1 className="text-2xl font-semibold">{isForgot ? "Reset your password" : isSignUp ? "Create an account" : "Sign in"}</h1>
-      {isForgot && <p className="text-sm text-zinc-700 dark:text-zinc-300">Enter your email and we&apos;ll send you a code to choose a new password.</p>}
+      <h1 className="title-sm">{isForgot ? "Reset your password" : isSignUp ? "Create an account" : "Sign in"}</h1>
+      {isForgot && <p className="text-muted">Enter your email and we&apos;ll send you a code to choose a new password.</p>}
       <form onSubmit={onSubmit} className="flex flex-col gap-4" noValidate={false}>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-1.5">
           Email
           <input
             name="email"
@@ -236,7 +236,7 @@ export default function SignInPage() {
             className={INPUT}
           />
         </label>
-        {!isForgot && <label className="flex flex-col gap-1 text-sm">
+        {!isForgot && <label className="flex flex-col gap-1.5">
           Password
           <input
             name="password"
@@ -246,24 +246,24 @@ export default function SignInPage() {
             required
             className={INPUT}
           />
-          {isSignUp && <span className="text-xs text-zinc-500 dark:text-zinc-400">At least 10 characters.</span>}
+          {isSignUp && <span className="text-sm text-muted">At least 10 characters.</span>}
         </label>}
         {alert}
         <button
           type="submit"
           disabled={busy}
-          className="btn px-4 py-2"
+          className="btn"
         >
           {busy ? "Please wait…" : isForgot ? "Email me a code" : isSignUp ? "Create account" : "Sign in"}
         </button>
       </form>
-      <div className="flex flex-col items-center gap-3 text-sm">
+      <div className="flex flex-col items-center gap-1">
         {mode === "sign-in" && (
-          <button type="button" className="link" onClick={() => switchTo("forgot")}>
+          <button type="button" className="link inline-flex min-h-11 items-center" onClick={() => switchTo("forgot")}>
             Forgot password?
           </button>
         )}
-        <button type="button" className="link" onClick={() => switchTo(mode === "sign-in" ? "sign-up" : "sign-in")}>
+        <button type="button" className="link inline-flex min-h-11 items-center" onClick={() => switchTo(mode === "sign-in" ? "sign-up" : "sign-in")}>
           {isForgot ? "Back to sign in" : isSignUp ? "Already have an account? Sign in" : "New here? Create an account"}
         </button>
       </div>

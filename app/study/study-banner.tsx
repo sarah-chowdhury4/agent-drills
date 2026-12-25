@@ -35,10 +35,10 @@ export function StudyBanner() {
 
   if (!invite) return null;
   return (
-    <aside aria-label="Study" className="border-b border-indigo-200 bg-indigo-50 text-indigo-950 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-100">
-      <div className="mx-auto flex max-w-4xl flex-wrap items-center justify-center gap-x-4 gap-y-2 px-6 py-3 text-center">
+    <aside aria-label="Study" className="border-b border-line bg-wash">
+      <div className="wrap flex flex-wrap items-center justify-center gap-x-5 gap-y-2 py-3 text-center">
         <p>{invite === "join" ? "There's a study open that you can participate in." : "You've started the study but haven't finished it."}</p>
-        <Link href="/study" className="btn px-3 py-1.5 text-sm">
+        <Link href="/study" className="btn btn-sm">
           {invite === "join" ? "Take me there" : "Carry on"}
         </Link>
       </div>

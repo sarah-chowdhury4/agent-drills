@@ -1,4 +1,4 @@
-export const INPUT = "rounded-md border border-zinc-300 px-3 py-2 text-base dark:border-zinc-700 dark:bg-zinc-950";
+export const INPUT = "field";
 export const UNREACHABLE = "We couldn't reach the server. Check your connection and try again.";
 
 export const ACCOUNT_ERRORS: Record<string, string> = {

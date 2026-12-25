@@ -5,7 +5,7 @@ export const metadata: Metadata = { title: "Your profile · AgentDrills", robots
 
 export default function ProfilePage() {
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6">
+    <main className="wrap flex-1 pb-16 pt-[clamp(34px,5vw,64px)]">
       <ProgressView />
     </main>
   );

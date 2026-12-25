@@ -71,27 +71,27 @@ export function DeleteAccount({ userId, email }: { userId: string; email: string
   }
 
   return (
-    <section aria-labelledby="delete-heading" className="space-y-4 border-t border-zinc-200 pt-8 dark:border-zinc-800">
-      <h2 id="delete-heading" className="text-lg font-semibold">Delete account</h2>
-      <p className="text-sm">This permanently deletes your account and your drill history. It can&apos;t be undone.</p>
+    <section aria-labelledby="delete-heading" className="space-y-4 border-t border-line pt-8">
+      <h2 id="delete-heading" className="heading">Delete account</h2>
+      <p>This permanently deletes your account and your drill history. It can&apos;t be undone.</p>
       {!open ? (
         <button type="button" className={DANGER} onClick={() => setOpen(true)}>
           Delete account…
         </button>
       ) : inStudy === null ? (
-        error ? <p role="alert" className="text-sm text-red-800 dark:text-red-300">{error}</p> : <p className="text-sm text-zinc-500 dark:text-zinc-400">Loading…</p>
+        error ? <p role="alert" className="text-sm text-rose-700 dark:text-rose-400">{error}</p> : <p className="text-sm text-muted">Loading…</p>
       ) : (
-        <form onSubmit={onSubmit} className="flex max-w-sm flex-col gap-4 rounded-md border border-red-300 p-4 dark:border-red-900">
-          <p className="text-sm">
+        <form onSubmit={onSubmit} className="flex max-w-sm flex-col gap-4 rounded-lg border border-rose-700 bg-paper p-5 dark:border-rose-400">
+          <p>
             You&apos;re about to delete <strong className="break-all">{email}</strong>.
           </p>
-          {inStudy && <p className="text-sm">Your study answers stay, without your email or anything that identifies you.</p>}
-          <label className="flex flex-col gap-1 text-sm">
+          {inStudy && <p>Your study answers stay, without your email or anything that identifies you.</p>}
+          <label className="flex flex-col gap-1.5">
             Your password
             <input ref={password} name="password" type="password" autoComplete="current-password" required className={INPUT} />
           </label>
           {error && (
-            <p role="alert" className="text-sm text-red-800 dark:text-red-300">
+            <p role="alert" className="text-sm text-rose-700 dark:text-rose-400">
               {error}
             </p>
           )}
@@ -99,7 +99,7 @@ export function DeleteAccount({ userId, email }: { userId: string; email: string
             <button type="submit" disabled={busy} className={DANGER}>
               {busy ? "Deleting…" : "Delete my account"}
             </button>
-            <button type="button" disabled={busy} className="btn-quiet px-4 py-2" onClick={cancel}>
+            <button type="button" disabled={busy} className="btn-quiet" onClick={cancel}>
               Cancel
             </button>
           </div>
@@ -110,4 +110,4 @@ export function DeleteAccount({ userId, email }: { userId: string; email: string
 }
 
 const DANGER =
-  "rounded-md border border-red-700 px-4 py-2 font-medium text-red-700 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:cursor-not-allowed disabled:opacity-50 dark:border-red-400 dark:text-red-300 dark:hover:bg-red-950";
+  "min-h-[54px] rounded-lg border-2 border-rose-700 px-5 py-2 font-mono text-[0.94rem] font-medium uppercase text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-rose-400 dark:text-rose-300 dark:hover:bg-rose-950";

@@ -35,7 +35,7 @@ export function AutoPublished({ drills, onChange }: { drills: AutoDrill[]; onCha
       <h2 id="auto-published" ref={heading} tabIndex={-1} className="text-lg font-semibold outline-none">
         Published automatically
       </h2>
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">
+      <p className="text-sm text-muted">
         The weekly job publishes a drill once it passes every check and a second AI review. If one is wrong, unpublish it.
       </p>
       <div aria-live="polite">
@@ -51,7 +51,7 @@ export function AutoPublished({ drills, onChange }: { drills: AutoDrill[]; onCha
                 <Link href={`/drills/${d.slug}`} className="link">
                   {d.title}
                 </Link>
-                {d.published_at && <span className="block text-xs text-zinc-500 dark:text-zinc-400">Live since {d.published_at.slice(0, 10)}</span>}
+                {d.published_at && <span className="block text-xs text-muted">Live since {d.published_at.slice(0, 10)}</span>}
               </span>
               <button
                 type="button"

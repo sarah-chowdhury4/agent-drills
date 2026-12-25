@@ -99,7 +99,7 @@ Points and badges aren't the game; the drill is. What makes it fun:
 
 - **Briefing and "Read more"** are new drill fields. The model writes the briefing and "why it works" in our own words, with no links (the safety rules keep model-written links out). "Read more" links come only from trusted data: the advisory's own URL (from ingest), the MITRE ATLAS technique page, the CWE page, and a hand-checked list of explainers per attack type in `data/`.
 - **Titles** follow the title rule in the decisions below.
-- **Solved out of live** (a ring, "3/6 solved") shows on the home, drills and profile pages, with a bar per difficulty on the profile. Live means approved and published; both numbers come from the database each time.
+- **Solved out of live** (a ring, "3/6 solved") shows on the home, drills and profile pages, with a bar per difficulty on the profile. Live means published (automatically or by an editor); both numbers come from the database each time.
 - **Drills page** has two tabs, This Week and Past Drills (grouped by week). The news feed has its own page at `/threats` with the same tabs, This Week and Past Threats.
 
 ## 6D check (Dec 16)
@@ -137,3 +137,4 @@ Open problems found by checking D1–D5 against the app and data as they stand. 
 | Dec 24 | **The interface never points at an answer.** The answers to a drill or question share one button style and are all available from the start. Indigo means clickable; nothing else is indigo. |
 | Dec 24 | **The study has a switch.** Editors open and close it; people part-way through get 24 more hours. |
 | Dec 24 | **Study drills: attack, safe, attack** (`readme-setup-script`, `repo-setup-script`, `agents-md-pull-request`). The first two are the same situation, once dangerous and once fine. The public sample drill left the study because guests can play it first without a trace. Question order is shuffled per person and per test. |
+| Dec 25 | **New drills publish themselves.** A draft goes live once it passes the code checks and a second AI review that plays it without the answer. Drills are checked automatically, not approved by a person, and can be withdrawn at `/editor`. |

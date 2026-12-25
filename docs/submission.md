@@ -24,7 +24,7 @@ AgentDrills turns this week's attacks on AI coding agents into 5-minute drills p
 
 ## Description
 
-TODO: 2–3 short paragraphs. Cover the problem (agent tools are being attacked, and security training still means a yearly phishing video), what a drill is (spot the poisoned line in a realistic file, then watch what the agent would have done), how drills are made (advisories, then MITRE ATLAS labels, then Amazon Bedrock drafts, then editor approval), and the results from the study (RESULTS).
+TODO: 2–3 short paragraphs. Cover the problem (agent tools are being attacked, and security training still means a yearly phishing video), what a drill is (spot the poisoned line in a realistic file, then watch what the agent would have done), how drills are made (advisories, then MITRE ATLAS labels, then Amazon Bedrock drafts, then automatic checks and a second AI review, with an editor able to withdraw any drill), and the results from the study (RESULTS).
 
 ## Category
 
@@ -48,7 +48,7 @@ CATEGORY-TAG (`#workplace-efficiency` unless a buyer confirms interest by Jan 5;
 | Service | Used for |
 |---|---|
 | AWS Amplify (Gen 3, Basic plan) | Hosting, sign-in with player and editor roles, Postgres, the Data API |
-| Amazon Bedrock | Drafting drills from advisories in weekly batches |
+| Amazon Bedrock | Drafting drills from news and advisories in weekly batches, and reviewing each one before it is published |
 | TODO: the scheduler chosen in research | The weekly ingest and generation run |
 
 ## Running cost

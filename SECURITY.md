@@ -46,4 +46,4 @@ Test only against your own account, on the local stack (see the README) where yo
 - **Data:** every table has row level security, and the browser holds only the public key. The jobs that write drafts and news sign their requests with short-lived AWS credentials from GitHub's OIDC login: no stored keys.
 - **Browser:** a Content-Security-Policy with Trusted Types (`next.config.ts`, `public/trusted-types.js`), HSTS, frame denial and nosniff.
 - **Supply chain:** Dependabot, CodeQL, and GitHub Actions pinned to commit SHAs.
-- **Model output:** drafted drills are checked against a schema and content rules, and an editor approves each one before anyone sees it.
+- **Model output:** drafted drills are checked against a schema and content rules, then by a second AI review that treats the drill's text as data. Drills that pass are published without a person reading them; an editor can unpublish one at once. A drill whose review fails or can't run is never published.

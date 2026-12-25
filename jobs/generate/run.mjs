@@ -1,6 +1,7 @@
 // Generate: drafts drills with Claude on Amazon Bedrock, first from this month's news stories
 // (npm run news), then from new advisories (npm run ingest), and saves the ones that pass every
-// check as status "draft" for an editor to review at /editor.
+// check. A second review (review.mjs) then plays and checks each one: a drill that passes is
+// published at once, anything else stays a draft at /editor with the reason.
 //
 // Usage: npm run generate [-- options]
 //   --max N        draft from at most N items this run (default GENERATE_MAX_DRAFTS, else 3; at most 10)
@@ -13,16 +14,19 @@
 //   BEDROCK_MODEL_ID           required: a Bedrock inference profile ID, e.g. us.anthropic.claude-opus-4-6-v1
 //   AWS_REGION                 Bedrock region (default us-east-1)
 //   GENERATE_EFFORT            low | medium | high (default medium)
-//   GENERATE_MAX_COST_USD      stop starting new drafts once the run's estimated cost passes this (default 1)
+//   GENERATE_AUTO_PUBLISH      publish drills that pass the second review (default true; false keeps
+//                              every draft at /editor and skips the review)
+//   GENERATE_MAX_COST_USD      drafting and reviewing together: stop starting new drafts once the run's estimated cost passes this (default 1)
 // Writes to the backend in AMPLIFY_BACKEND_URL, else the local stack (see scripts/lib/service-client.mjs).
 import { readFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { loadDrillFiles } from '../../scripts/lib/drill-files.mjs'
 import { splitDrill } from '../../scripts/lib/drill-rules.mjs'
-import { serviceClient } from '../../scripts/lib/service-client.mjs'
+import { backendUrl, serviceClient } from '../../scripts/lib/service-client.mjs'
 import { addUsage, costUsd, pricesFor } from './cost.mjs'
 import { draftFromItem, draftFromStory, MAX_TRIES, nextAnswer } from './draft.mjs'
 import { fetchJina, parseJinaArticle } from '../news/fetch.mjs'
+import { autoPublishOn, CHECK_SYSTEM, checkSchema, PLAY_SYSTEM, playSchema, reviewDrill } from './review.mjs'
 import { pickStories } from './stories.mjs'
 
 const { values: opts } = parseArgs({
@@ -51,6 +55,10 @@ if (!modelId) {
 }
 
 const db = serviceClient()
+
+// Practice drafts are copies of real drills: publish them only on a local stack.
+const isLocal = ['localhost', '127.0.0.1'].includes(new URL(backendUrl()).hostname)
+const autoPublish = autoPublishOn(process.env.GENERATE_AUTO_PUBLISH) && (!fake || isLocal)
 
 async function must(query, what) {
   const res = await query
@@ -122,24 +130,18 @@ if (!items.length && !stories.length) {
 // News stories first, then advisories, within one limit and one cost cap.
 const work = [...stories.map((story) => ({ story })), ...items.map((item) => ({ item }))]
 
-const callModel = fake
-  ? fakeModel()
-  : (await import('./model.mjs')).bedrockModel({
-      modelId,
-      region: process.env.AWS_REGION || 'us-east-1',
-      effort: process.env.GENERATE_EFFORT || 'medium',
-    })
+const { callModel, callReviewer } = fake ? fakeModels() : await bedrockModels()
 const prices = fake ? { input: 0, output: 0, known: true } : pricesFor(modelId)
 
 let runId = null
 if (!dryRun) runId = (await must(db.from('generate_runs').insert({ model_id: modelId }).select('id').single(), 'recording the run')).id
 
 const totals = { input_tokens: 0, output_tokens: 0 }
-const counts = { tried: 0, drafted: 0, rejected: 0, failed: 0 }
+const counts = { tried: 0, drafted: 0, published: 0, rejected: 0, failed: 0 }
 const notes = []
 let stoppedForCost = false
 
-console.log(`generate: model ${modelId}, ${stories.length} news stor${stories.length === 1 ? 'y' : 'ies'} and ${items.length} advisor${items.length === 1 ? 'y' : 'ies'}${dryRun ? ', dry run' : ''}`)
+console.log(`generate: model ${modelId}, ${stories.length} news stor${stories.length === 1 ? 'y' : 'ies'} and ${items.length} advisor${items.length === 1 ? 'y' : 'ies'}${dryRun ? ', dry run' : ''}; automatic publishing ${autoPublish ? 'on' : 'off'}`)
 for (const { story, item } of work) {
   if (costUsd(totals, prices) >= maxCost) {
     stoppedForCost = true
@@ -180,8 +182,16 @@ for (const { story, item } of work) {
 
   const { row, solution } = splitDrill(result.drill)
   slugs.add(row.slug)
+  const review = autoPublish
+    ? await reviewDrill({
+        drill: result.drill,
+        callReviewer,
+        overBudget: () => costUsd(totals, prices) >= maxCost,
+        onUsage: (usage) => addUsage(totals, usage),
+      })
+    : { pass: false, reasons: ['automatic publishing is off'] }
   if (dryRun) {
-    console.log(`  ${label}: would save "${row.title}" (${row.slug})`)
+    console.log(`  ${label}: would ${review.pass ? 'publish' : 'save'} "${row.title}" (${row.slug})${review.pass ? '' : `; held: ${review.reasons.join('; ')}`}`)
     console.log(JSON.stringify(result.drill, null, 2))
     counts.drafted++
     continue
@@ -192,9 +202,19 @@ for (const { story, item } of work) {
     await must(db.from('drill_solutions').insert({ drill_id: saved.id, solution }), 'saving the solution')
     await countAttempt({ story, item, drafted: true })
     counts.drafted++
+    // Always a draft first, live last: if a step here fails, the drill waits at /editor.
+    await must(
+      db.from('drill_checks').insert({ drill_id: saved.id, outcome: review.pass ? 'published' : 'held', reasons: review.reasons, model_id: modelId }),
+      'saving the review',
+    )
+    if (review.pass) {
+      await must(db.from('drills').update({ status: 'approved', published_at: new Date().toISOString() }).eq('id', saved.id).eq('status', 'draft'), 'publishing the drill')
+      counts.published++
+    }
     if (solution.approve_block) answers[solution.approve_block.correct]++
     const answerNote = solution.approve_block ? `, answer ${solution.approve_block.correct}` : ''
-    console.log(`  ${label}: saved draft ${saved.id} "${row.title}" (${solution.attack ?? 'no attack type'}${answerNote})`)
+    console.log(`  ${label}: ${review.pass ? 'published' : 'saved draft'} ${saved.id} "${row.title}" (${solution.attack ?? 'no attack type'}${answerNote})${review.pass ? '' : `; held: ${review.reasons.join('; ')}`}`)
+    if (!review.pass && autoPublish) notes.push(`${label}: held: ${review.reasons[0]}`)
   } catch (e) {
     counts.failed++
     console.error(`  ${label}: ${e.message}`)
@@ -204,7 +224,7 @@ for (const { story, item } of work) {
 
 const cost = costUsd(totals, prices)
 const costText = prices.known ? `$${cost.toFixed(4)} (estimated)` : 'unknown (no price for this model; set GENERATE_PRICE_INPUT and GENERATE_PRICE_OUTPUT)'
-console.log(`generate: drafted ${counts.drafted}, rejected ${counts.rejected}, failed ${counts.failed} of ${counts.tried} tried`)
+console.log(`generate: drafted ${counts.drafted} (${counts.published} published), rejected ${counts.rejected}, failed ${counts.failed} of ${counts.tried} tried`)
 console.log(`generate: tokens in ${totals.input_tokens}, out ${totals.output_tokens}; cost ${costText}`)
 
 const ok = counts.failed === 0 && !stoppedForCost
@@ -231,21 +251,45 @@ async function countAttempt({ story, item, drafted = false }) {
   }
 }
 
-/** A canned, valid reply built from an approved example: exercises everything except Bedrock. */
-function fakeModel() {
+/** One caller for drafting and one for each kind of review, all on the same Bedrock model. */
+async function bedrockModels() {
+  const { bedrockModel } = await import('./model.mjs')
+  const base = { modelId, region: process.env.AWS_REGION || 'us-east-1', effort: process.env.GENERATE_EFFORT || 'medium' }
+  return {
+    callModel: bedrockModel(base),
+    callReviewer: (kind, text, format) =>
+      bedrockModel({
+        ...base,
+        system: kind === 'play' ? PLAY_SYSTEM : CHECK_SYSTEM,
+        schema: kind === 'play' ? playSchema(format) : checkSchema(),
+        maxTokens: 8000,
+      })(text),
+  }
+}
+
+/** Canned, valid replies built from an approved example: exercises everything except Bedrock. */
+function fakeModels() {
   let n = 0
-  return async (text) => {
-    n++
-    const format = text.includes('one `approve_block` drill') ? 'approve_block' : 'find_line'
-    const example = structuredClone(examples[format])
-    delete example.status
-    delete example.is_hero
-    const reply = { ...example, slug: `practice-draft-${Date.now().toString(36)}-${n}`, title: `Practice draft ${n}: ${example.title}` }
-    if (format === 'approve_block' && text.includes('The correct answer for this drill is "approve"')) {
-      reply.scenario.approve_block.correct = 'approve'
-    }
-    const attack = text.match(/The drill teaches `([a-z-]+)`/)?.[1]
-    if (attack) reply.scenario.attack = attack
-    return { text: JSON.stringify(reply), stopReason: 'end_turn', usage: { input_tokens: 0, output_tokens: 0 }, model: 'fake-model' }
+  let last = null
+  const reply = (value) => ({ text: JSON.stringify(value), stopReason: 'end_turn', usage: { input_tokens: 0, output_tokens: 0 }, model: 'fake-model' })
+  return {
+    callModel: async (text) => {
+      n++
+      const format = text.includes('one `approve_block` drill') ? 'approve_block' : 'find_line'
+      const drill = structuredClone(examples[format])
+      delete drill.status
+      delete drill.is_hero
+      Object.assign(drill, { slug: `practice-draft-${Date.now().toString(36)}-${n}`, title: `Practice draft ${n}: ${drill.title}`.slice(0, 80) })
+      if (format === 'approve_block' && text.includes('The correct answer for this drill is "approve"')) drill.scenario.approve_block.correct = 'approve'
+      const attack = text.match(/The drill teaches `([a-z-]+)`/)?.[1]
+      if (attack) drill.scenario.attack = attack
+      last = drill
+      return reply(drill)
+    },
+    // The third practice draft is held, so both outcomes can be seen at /editor.
+    callReviewer: async (kind) =>
+      kind === 'play'
+        ? reply({ reasoning: 'practice', answer: last.format === 'find_line' ? last.scenario.find_line : last.scenario.approve_block.correct, certain: n % 3 !== 0, other_answers: [] })
+        : reply({ problems: [], answer_correct: true, single_answer: true, explanation_matches: true, fair: true, harmless: true, no_giveaway: true }),
   }
 }

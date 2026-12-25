@@ -526,4 +526,31 @@ describe.skipIf(!url)("row level security (local stack)", () => {
       await service.from("generate_runs").delete().eq("id", run.data!.id);
     }
   });
+  it("automatic publishing: only the job records a review; Unpublish hides a drill at once and keeps answers", async () => {
+    const drill = await service.from("drills").insert({ title: `auto ${tag}`, status: "approved", is_hero: false, format: "find_line", scenario, published_at: new Date().toISOString() }).select("id").single();
+    expect(drill.error).toBeNull();
+    const id = drill.data!.id as number;
+    try {
+      expect((await service.from("drill_solutions").insert({ drill_id: id, solution })).error).toBeNull();
+      expect((await service.from("drill_checks").insert({ drill_id: id, outcome: "held", reasons: [] })).error).not.toBeNull(); // held needs a reason
+      expect((await service.from("drill_checks").insert({ drill_id: id, outcome: "published" })).error).toBeNull();
+      expect((await editor.from("drill_checks").select("outcome").eq("drill_id", id)).data).toEqual([{ outcome: "published" }]);
+      expect((await player.from("drill_checks").select("outcome").eq("drill_id", id)).data).toEqual([]);
+      expect((await anon.from("drill_checks").select("outcome")).error).not.toBeNull();
+      expect((await editor.from("drill_checks").update({ outcome: "held", reasons: ["x"] }).eq("drill_id", id)).error).not.toBeNull();
+
+      const answer = () => player.rpc("submit_drill_answer", { p_drill_id: id, p_answer: { file: "README.md", line: 2 }, p_time_ms: 1000 });
+      expect((await answer()).error).toBeNull();
+      const unpublish = (c: Client) => c.from("drills").update({ status: "draft", published_at: null }).eq("id", id).eq("status", "approved").select("id");
+      expect((await unpublish(player)).data ?? []).toEqual([]);
+      expect((await player.from("drills").select("id").eq("id", id)).data).toHaveLength(1);
+      expect((await unpublish(editor)).data).toHaveLength(1);
+      expect((await player.from("drills").select("id").eq("id", id)).data).toEqual([]);
+      expect((await answer()).error).not.toBeNull();
+      expect((await player.from("attempts").select("id").eq("drill_id", id)).data).toHaveLength(1);
+      expect((await unpublish(editor)).data).toEqual([]); // a second click changes nothing
+    } finally {
+      await service.from("drills").delete().eq("id", id);
+    }
+  });
 });

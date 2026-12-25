@@ -9,6 +9,7 @@ import { useSession } from "@/lib/use-session";
 import { joinDrill, splitDrill, validateDrill } from "@/scripts/lib/drill-rules.mjs";
 import { BasedOn } from "../drills/based-on";
 import { FileViewer } from "../drills/file-viewer";
+import { AutoPublished, type AutoDrill } from "./auto-published";
 
 type DraftRow = {
   id: number;
@@ -26,14 +27,18 @@ type DraftRow = {
   created_at: string;
 };
 type Source = { id: number; source: string; source_id: string; url: string; summary: string };
-type Run = { id: number; started_at: string; model_id: string; drafted: number; rejected: number; failed: number; cost_usd: number; ok: boolean | null };
-type Draft = { row: DraftRow; solution: Solution; source: Source | null };
+type Run = { id: number; started_at: string; model_id: string; drafted: number; published: number; rejected: number; failed: number; cost_usd: number; ok: boolean | null };
+type Check = { drill_id: number; outcome: "published" | "held"; reasons: string[] };
+type Draft = { row: DraftRow; solution: Solution; source: Source | null; check: Check | null };
 
-type Load = { status: "loading" } | { status: "ready"; drafts: Draft[]; runs: Run[]; spread: Spread } | { status: "error"; message: string };
+type Load = { status: "loading" } | { status: "ready"; drafts: Draft[]; live: AutoDrill[]; runs: Run[]; spread: Spread } | { status: "error"; message: string };
 
 const DRAFT_COLUMNS = "id, slug, format, title, difficulty, is_hero, status, tool_slugs, atlas_ids, scenario, source_item_id, news_topic, created_at";
 
-/** Drafts made by jobs/generate, for an editor to preview, edit, approve or reject. RLS lets only editors read them. */
+/**
+ * Drafts the weekly job held back, for an editor to preview, edit, approve or reject, and the drills
+ * it published by itself, to unpublish. RLS lets only editors read them.
+ */
 export function EditorQueue() {
   const session = useSession();
   const [load, setLoad] = useState<Load>({ status: "loading" });
@@ -48,19 +53,27 @@ export function EditorQueue() {
       const rows = drills.data as DraftRow[];
       const ids = rows.map((r) => r.id);
       const sourceIds = rows.map((r) => r.source_item_id).filter((x): x is number => x !== null);
-      const [solutions, sources, runs, all] = await Promise.all([
+      const [solutions, sources, runs, all, checks, live] = await Promise.all([
         ids.length ? db.from("drill_solutions").select("drill_id, solution").in("drill_id", ids) : Promise.resolve({ data: [], error: null }),
         sourceIds.length ? db.from("source_items").select("id, source, source_id, url, summary").in("id", sourceIds) : Promise.resolve({ data: [], error: null }),
-        db.from("generate_runs").select("id, started_at, model_id, drafted, rejected, failed, cost_usd, ok").order("started_at", { ascending: false }).limit(5),
+        db.from("generate_runs").select("id, started_at, model_id, drafted, published, rejected, failed, cost_usd, ok").order("started_at", { ascending: false }).limit(5),
         db.from("drills").select("status, format, drill_solutions(solution)").neq("status", "rejected"),
+        ids.length ? db.from("drill_checks").select("drill_id, outcome, reasons").in("drill_id", ids) : Promise.resolve({ data: [], error: null }),
+        db
+          .from("drills")
+          .select("id, slug, title, published_at, drill_checks!inner(outcome)")
+          .eq("status", "approved")
+          .eq("drill_checks.outcome", "published")
+          .order("published_at", { ascending: false }),
       ]);
-      for (const r of [solutions, sources, runs, all]) if (r.error) throw r.error;
+      for (const r of [solutions, sources, runs, all, checks, live]) if (r.error) throw r.error;
       const solutionBy = new Map((solutions.data as { drill_id: number; solution: Solution }[]).map((s) => [s.drill_id, s.solution]));
       const sourceBy = new Map((sources.data as Source[]).map((s) => [s.id, s]));
+      const checkBy = new Map((checks.data as Check[]).map((c) => [c.drill_id, c]));
       const drafts = rows
         .filter((r) => solutionBy.has(r.id))
-        .map((row) => ({ row, solution: solutionBy.get(row.id)!, source: row.source_item_id ? (sourceBy.get(row.source_item_id) ?? null) : null }));
-      setLoad({ status: "ready", drafts, runs: runs.data as Run[], spread: spreadOf(all.data as SpreadRow[]) });
+        .map((row) => ({ row, solution: solutionBy.get(row.id)!, source: row.source_item_id ? (sourceBy.get(row.source_item_id) ?? null) : null, check: checkBy.get(row.id) ?? null }));
+      setLoad({ status: "ready", drafts, live: live.data as unknown as AutoDrill[], runs: runs.data as Run[], spread: spreadOf(all.data as SpreadRow[]) });
       setSelectedId((current) => (current && drafts.some((d) => d.row.id === current) ? current : (drafts[0]?.row.id ?? null)));
     } catch {
       setLoad({ status: "error", message: "We couldn't load the queue. Check your connection and reload the page." });
@@ -74,7 +87,7 @@ export function EditorQueue() {
     })();
   }, [isEditor, refresh]);
 
-  if (session.status === "loading") return <p className="text-zinc-500">Checking sign-in…</p>;
+  if (session.status === "loading") return <p className="text-zinc-500 dark:text-zinc-400">Checking sign-in…</p>;
   if (session.status !== "signed-in") {
     return (
       <p>
@@ -83,7 +96,7 @@ export function EditorQueue() {
     );
   }
   if (!isEditor) return <p>This page is for editors. Your account is a player account.</p>;
-  if (load.status === "loading") return <p className="text-zinc-500">Loading drafts…</p>;
+  if (load.status === "loading") return <p className="text-zinc-500 dark:text-zinc-400">Loading drafts…</p>;
   if (load.status === "error") return <p role="alert" className="text-rose-700 dark:text-rose-400">{load.message}</p>;
 
   const selected = load.drafts.find((d) => d.row.id === selectedId) ?? null;
@@ -91,7 +104,7 @@ export function EditorQueue() {
     <div className="space-y-8">
       {load.drafts.length === 0 ? (
         <p className="rounded-lg border border-zinc-300 p-4 dark:border-zinc-700">
-          No drafts waiting. New ones appear after the weekly job runs (<code>npm run generate</code>).
+          No drafts waiting. The weekly job (<code>npm run generate</code>) publishes drills that pass its review; one that doesn&apos;t waits here.
         </p>
       ) : (
         <div className="grid gap-6 md:grid-cols-[16rem_1fr]">
@@ -109,7 +122,7 @@ export function EditorQueue() {
                     }`}
                   >
                     <span className="block font-medium">{d.row.title}</span>
-                    <span className="text-xs text-zinc-500">
+                    <span className="text-xs text-zinc-600 dark:text-zinc-400">
                       {d.row.format === "find_line" ? "Find the line" : "Approve or block"} · {d.row.created_at.slice(0, 10)}
                     </span>
                   </button>
@@ -120,6 +133,7 @@ export function EditorQueue() {
           {selected && <DraftReview key={selected.row.id} draft={selected} onDone={refresh} />}
         </div>
       )}
+      <AutoPublished drills={load.live} onChange={refresh} />
       <ContentSpread spread={load.spread} />
       <RecentRuns runs={load.runs} />
     </div>
@@ -138,6 +152,7 @@ function RecentRuns({ runs }: { runs: Run[] }) {
               <th className="py-1 pr-4 font-medium">Started</th>
               <th className="py-1 pr-4 font-medium">Model</th>
               <th className="py-1 pr-4 font-medium">Drafted</th>
+              <th className="py-1 pr-4 font-medium">Published</th>
               <th className="py-1 pr-4 font-medium">Rejected</th>
               <th className="py-1 pr-4 font-medium">Failed</th>
               <th className="py-1 pr-4 font-medium">Cost (est.)</th>
@@ -149,6 +164,7 @@ function RecentRuns({ runs }: { runs: Run[] }) {
                 <td className="py-1 pr-4">{r.started_at.slice(0, 16).replace("T", " ")}</td>
                 <td className="py-1 pr-4 font-mono text-xs">{r.model_id}</td>
                 <td className="py-1 pr-4">{r.drafted}</td>
+                <td className="py-1 pr-4">{r.published}</td>
                 <td className="py-1 pr-4">{r.rejected}</td>
                 <td className="py-1 pr-4">{r.failed}</td>
                 <td className="py-1 pr-4">${Number(r.cost_usd).toFixed(4)}</td>
@@ -163,6 +179,8 @@ function RecentRuns({ runs }: { runs: Run[] }) {
 
 type Status = { kind: "idle" } | { kind: "busy" } | { kind: "error"; lines: string[] } | { kind: "ok"; text: string };
 
+const NOT_UPDATED = "The drill was not updated. Is your account still an editor?";
+
 function DraftReview({ draft, onDone }: { draft: Draft; onDone: () => Promise<void> }) {
   const [authored, setAuthored] = useState(() => joinDrill(draft.row, draft.solution));
   const [json, setJson] = useState(() => JSON.stringify(authored, null, 2));
@@ -172,41 +190,33 @@ function DraftReview({ draft, onDone }: { draft: Draft; onDone: () => Promise<vo
   const [activeFile, setActiveFile] = useState(0);
   const s = authored.scenario;
 
-  async function writeDrill(drill: typeof authored, newStatus: "draft" | "approved" | "rejected") {
-    const problems = newStatus === "rejected" ? [] : validateDrill({ ...drill, status: newStatus });
-    if (problems.length) {
-      setStatus({ kind: "error", lines: problems });
-      return false;
-    }
+  /** Saves a drill and its answer. The answer goes first, so a drill never goes live with an old one. */
+  async function writeDrill(drill: typeof authored, newStatus: "draft" | "approved") {
+    const problems = validateDrill({ ...drill, status: newStatus });
+    if (problems.length) return problems;
     const { row, solution } = splitDrill({ ...drill, status: newStatus, is_hero: false });
-    const db = backend();
-    const update = await db
-      .from("drills")
-      .update({ ...row, ...(newStatus === "approved" ? { published_at: new Date().toISOString() } : {}) })
-      .eq("id", draft.row.id)
-      .select("id");
-    if (update.error || !update.data?.length) {
-      setStatus({ kind: "error", lines: [update.error?.message ?? "The drill was not updated. Is your account still an editor?"] });
-      return false;
-    }
-    const sol = await db.from("drill_solutions").update({ solution }).eq("drill_id", draft.row.id);
-    if (sol.error) {
-      setStatus({ kind: "error", lines: [sol.error.message] });
-      return false;
-    }
-    if (note.trim() || newStatus === "rejected") {
-      const review = await db.from("drill_reviews").upsert({ drill_id: draft.row.id, note: note.trim() }, { onConflict: "drill_id" });
-      if (review.error) {
-        setStatus({ kind: "error", lines: [review.error.message] });
-        return false;
-      }
-    }
-    return true;
+    const sol = await backend().from("drill_solutions").update({ solution }).eq("drill_id", draft.row.id).select("drill_id");
+    if (sol.error || !sol.data?.length) return [sol.error?.message ?? NOT_UPDATED];
+    return updateRow({ ...row, ...(newStatus === "approved" ? { published_at: new Date().toISOString() } : {}) });
+  }
+
+  async function updateRow(fields: Record<string, unknown>): Promise<string[]> {
+    const update = await backend().from("drills").update(fields).eq("id", draft.row.id).select("id");
+    return update.error || !update.data?.length ? [update.error?.message ?? NOT_UPDATED] : [];
+  }
+
+  async function saveNote(): Promise<string[]> {
+    if (!note.trim()) return [];
+    const review = await backend().from("drill_reviews").upsert({ drill_id: draft.row.id, note: note.trim() }, { onConflict: "drill_id" });
+    return review.error ? [review.error.message] : [];
   }
 
   function parseJson() {
     try {
-      return JSON.parse(json) as typeof authored;
+      const parsed: unknown = JSON.parse(json);
+      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) return parsed as typeof authored;
+      setStatus({ kind: "error", lines: ["The JSON must be one drill: an object in { }."] });
+      return null;
     } catch (e) {
       setStatus({ kind: "error", lines: [`Not valid JSON: ${(e as Error).message}`] });
       return null;
@@ -215,7 +225,8 @@ function DraftReview({ draft, onDone }: { draft: Draft; onDone: () => Promise<vo
 
   async function act(kind: "save" | "approve" | "reject") {
     let drill = authored;
-    if (editing) {
+    // Rejecting keeps the drill as it was: half-finished edits don't matter then.
+    if (editing && kind !== "reject") {
       const parsed = parseJson();
       if (!parsed) return;
       drill = parsed;
@@ -225,8 +236,15 @@ function DraftReview({ draft, onDone }: { draft: Draft; onDone: () => Promise<vo
       return;
     }
     setStatus({ kind: "busy" });
-    const ok = await writeDrill(drill, kind === "save" ? "draft" : kind === "approve" ? "approved" : "rejected");
-    if (!ok) return;
+    let problems: string[];
+    try {
+      problems = await saveNote();
+      if (!problems.length) problems = kind === "reject" ? await updateRow({ status: "rejected" }) : await writeDrill(drill, kind === "save" ? "draft" : "approved");
+    } catch {
+      problems = ["We couldn't reach the server. Check your connection and try again."];
+    }
+    // The client reports a dropped connection as an error message rather than throwing.
+    if (problems.length) return setStatus({ kind: "error", lines: problems.map((p) => (/failed to fetch|networkerror|load failed/i.test(p) ? "We couldn't reach the server. Check your connection and try again." : p)) });
     if (kind === "save") {
       setAuthored(drill);
       setEditing(false);
@@ -246,6 +264,22 @@ function DraftReview({ draft, onDone }: { draft: Draft; onDone: () => Promise<vo
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           <code>{authored.slug}</code> · difficulty {authored.difficulty} · {authored.atlas_ids.join(", ")} · {authored.tool_slugs.join(", ")}
         </p>
+        {draft.check && (
+          <div className="rounded-md bg-amber-50 px-3 py-2 text-sm dark:bg-amber-950/40">
+            {draft.check.outcome === "published" ? (
+              <p>This drill was published automatically and later unpublished.</p>
+            ) : (
+              <>
+                <p className="font-medium">Why it wasn&apos;t published automatically:</p>
+                <ul className="list-disc pl-5">
+                  {draft.check.reasons.map((reason, i) => (
+                    <li key={i} className="break-words">{reason}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        )}
         {draft.row.news_topic && <BasedOn topic={draft.row.news_topic} />}
         {draft.source && (
           <p className="text-sm">
@@ -364,7 +398,7 @@ function DraftReview({ draft, onDone }: { draft: Draft; onDone: () => Promise<vo
       </div>
 
       <div aria-live="polite">
-        {status.kind === "busy" && <p className="text-sm text-zinc-500">Saving…</p>}
+        {status.kind === "busy" && <p className="text-sm text-zinc-500 dark:text-zinc-400">Saving…</p>}
         {status.kind === "ok" && <p className="text-sm text-emerald-700 dark:text-emerald-400">{status.text}</p>}
         {status.kind === "error" && (
           <div role="alert" className="rounded-md border border-rose-300 p-3 text-sm text-rose-800 dark:border-rose-800 dark:text-rose-300">
@@ -411,7 +445,7 @@ function ContentSpread({ spread }: { spread: Spread }) {
       <p className="text-sm text-zinc-600 dark:text-zinc-400">Aim: 10–15 approved drills over at least 5 attack types, and at least a third of approve-or-block drills answered &quot;approve&quot;.</p>
       <table className="w-full max-w-xl text-sm">
         <thead>
-          <tr className="text-left text-zinc-500">
+          <tr className="text-left text-zinc-500 dark:text-zinc-400">
             <th className="py-1 font-medium">Attack type</th>
             <th className="py-1 font-medium">Approved</th>
             <th className="py-1 font-medium">Drafts</th>

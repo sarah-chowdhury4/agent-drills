@@ -47,7 +47,7 @@ export function LoadingRings({ label }: { label: string }) {
   return (
     <div ref={screen} className="loading">
       <canvas ref={canvas} className="absolute inset-0 h-full w-full" aria-hidden="true" />
-      <div className="absolute inset-x-0 top-0 grid h-[min(100%,calc(100svh-var(--header)))] place-items-center p-4">
+      <div className="absolute inset-x-0 top-0 grid h-[min(100%,100svh)] place-items-center p-4">
         <p role="status" className="rounded bg-[#e6edf1] px-4 py-2 font-mono text-[15px] font-medium text-[#101f2b]">
           {label}…
         </p>

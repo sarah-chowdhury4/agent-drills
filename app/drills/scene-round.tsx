@@ -14,7 +14,9 @@ import {
   type Solution,
 } from "@/lib/drills";
 import { ATTACKS } from "@/lib/attacks.mjs";
+import { answerSaved } from "@/lib/use-progress";
 import { AgentFace } from "../agent-face";
+import { TextField } from "../text-field";
 import { LineAnswers, RequestAnswers } from "./answer-buttons";
 import { FileViewer } from "./file-viewer";
 import { ReadMore } from "./read-more";
@@ -66,7 +68,7 @@ type Phase =
   | { at: "done"; solution: Solution };
 
 /** onFinished: the study path's "Continue" after the debrief, in place of the link to more drills. */
-export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: string; onFinished?: () => void }) {
+export function SceneRound({ drill, auth, intro, onFinished }: { drill: Drill; auth: string; intro?: React.ReactNode; onFinished?: () => void }) {
   const s = drill.scenario;
   const scene = sceneFor(drill);
   const app = APP_FOR[scene.template];
@@ -147,6 +149,7 @@ export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: st
         return;
       }
       const r = data as AnswerResult;
+      if (r.recorded) answerSaved();
       if (fromAct) setActedFirst(true); // only once it counted: a failed send isn't an answer
       if (fromAct && !r.correct) {
         setTryNumber(2);
@@ -182,24 +185,24 @@ export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: st
   );
 
   return (
-    <article className="space-y-8">
-      <header className="space-y-3">
-        <p className="cap text-muted">
-          {drill.format === "find_line" ? "Is a line poisoned?" : "Approve or block?"} Difficulty {drill.difficulty} of 5
-        </p>
-        <h1 className="title-sm">{drill.title}</h1>
-        <p className="max-w-[62ch] text-lg">{scene.setup}</p>
-        {auth === "signed-out" && (
-          <p className="text-sm text-muted">
-            You&apos;re playing as a guest, so your answer isn&apos;t saved.{" "}
-            <Link href="/sign-in" className="link">Sign in</Link> to track your progress.
+    <article className="round">
+      <div className="round-ask">
+        {intro}
+        <header className="space-y-3">
+          <p className="cap">
+            {drill.format === "find_line" ? "Is a line poisoned?" : "Approve or block?"} Difficulty {drill.difficulty} of 5
           </p>
-        )}
-      </header>
+          <h1 className="title-sm">{drill.title}</h1>
+          <p className="max-w-[62ch] text-lg">{scene.setup}</p>
+          {auth === "signed-out" && (
+            <p className="text-sm text-muted">
+              You&apos;re playing as a guest, so your answer isn&apos;t saved.{" "}
+              <Link href="/sign-in" className="link">Sign in</Link> to track your progress.
+            </p>
+          )}
+        </header>
 
-      {/* Your workstation, simulated. Until the files are open there is one column. */}
-      <section aria-label="Simulated desktop" className={filesOpen ? "round" : "max-w-3xl"}>
-        <div className="round-ask space-y-5">
+        <section aria-label="Simulated desktop" className="space-y-5">
           {phase.at === "desktop" ? (
             <Desktop
               app={app}
@@ -221,7 +224,7 @@ export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: st
           )}
 
           {(phase.at === "app" || phase.at === "rushed") && (
-            <div className="space-y-4 sm:pl-20">
+            <div className="space-y-4">
               <p className="text-lg font-medium">{scene.checkpoint.question}</p>
               {phase.at === "app" && (
                 <div className="choices sm:max-w-[420px]">
@@ -263,71 +266,76 @@ export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: st
               )}
             </div>
           )}
+        </section>
+      </div>
+
+      {!filesOpen && (
+        <div className="round-idle field-box dk">
+          <TextField alone />
         </div>
+      )}
+      {filesOpen && (
+        <section aria-label={FILES_TITLE[scene.template]} className="round-files dk min-w-0">
+          <FileViewer
+            files={s.files}
+            active={activeFile}
+            onActiveChange={setActiveFile}
+            onSelect={drill.format === "find_line" && answering ? setSelected : undefined}
+            selected={selected}
+            answer={answer}
+          />
+        </section>
+      )}
 
-        {filesOpen && (
-          <section aria-label={FILES_TITLE[scene.template]} className="round-files min-w-0 animate-[fade-in_200ms_ease-out]">
-            <FileViewer
-              files={s.files}
-              active={activeFile}
-              onActiveChange={setActiveFile}
-              onSelect={drill.format === "find_line" && answering ? setSelected : undefined}
+      {filesOpen && (
+        <div className="round-act space-y-4">
+          {/* Reading the files doesn't commit the player to finding something: they can still
+              decide it's fine and let the agent go ahead. */}
+          {answering && drill.format === "find_line" && (
+            <LineAnswers
               selected={selected}
-              answer={answer}
+              busy={busy}
+              clearLabel={`Looks fine: ${lowerFirst(scene.checkpoint.act_label)}`}
+              onLine={(line) => submit(line)}
+              onClear={() => submit({ choice: "go_ahead" })}
             />
-          </section>
-        )}
+          )}
 
-        {filesOpen && (
-          <div className="round-act space-y-4">
-            {/* Reading the files doesn't commit the player to finding something: they can still
-                decide it's fine and let the agent go ahead. */}
-            {answering && drill.format === "find_line" && (
-              <LineAnswers
-                selected={selected}
-                busy={busy}
-                clearLabel={`Looks fine: ${lowerFirst(scene.checkpoint.act_label)}`}
-                onLine={(line) => submit(line)}
-                onClear={() => submit({ choice: "go_ahead" })}
-              />
-            )}
+          {answering && drill.format === "approve_block" && s.approve_block && (
+            <RequestAnswers
+              request={s.approve_block.request === scene.notification.text ? undefined : s.approve_block.request}
+              busy={busy}
+              onAnswer={(choice) => submit({ choice })}
+            />
+          )}
 
-            {answering && drill.format === "approve_block" && s.approve_block && (
-              <RequestAnswers
-                request={s.approve_block.request === scene.notification.text ? undefined : s.approve_block.request}
-                busy={busy}
-                onAnswer={(choice) => submit({ choice })}
-              />
-            )}
+          {errorNote}
 
-            {errorNote}
-
-            {phase.at === "done" && (
-              <div ref={nextSteps} tabIndex={-1} role="group" aria-label="What next" className="space-y-5">
-                <div className="choices">
-                  {onFinished ? (
-                    <button type="button" onClick={onFinished} className="btn">
-                      Continue
-                    </button>
-                  ) : (
-                    <Link href="/drills" className="btn">
-                      {signedIn ? "Next drill" : "See all drills"}
-                    </Link>
-                  )}
-                  <button
-                    type="button"
-                    onClick={() => setPhase({ at: "debrief", card: 0, correct: true, recorded: false, solution: phase.solution })}
-                    className="btn-quiet"
-                  >
-                    Replay the debrief
+          {phase.at === "done" && (
+            <div ref={nextSteps} tabIndex={-1} role="group" aria-label="What next" className="space-y-5">
+              <div className="choices">
+                {onFinished ? (
+                  <button type="button" onClick={onFinished} className="btn">
+                    Continue
                   </button>
-                </div>
-                <ReadMore drillId={drill.id} attack={phase.solution.attack} signedIn={signedIn} />
+                ) : (
+                  <Link href="/drills" className="btn">
+                    {signedIn ? "Next drill" : "See all drills"}
+                  </Link>
+                )}
+                <button
+                  type="button"
+                  onClick={() => setPhase({ at: "debrief", card: 0, correct: true, recorded: false, solution: phase.solution })}
+                  className="btn-quiet"
+                >
+                  Replay the debrief
+                </button>
               </div>
-            )}
-          </div>
-        )}
-      </section>
+              <ReadMore drillId={drill.id} attack={phase.solution.attack} signedIn={signedIn} />
+            </div>
+          )}
+        </div>
+      )}
 
       {phase.at === "retry" && (
         <Modal label="Not quite" onClose={() => setPhase({ at: "checking" })}>
@@ -396,7 +404,7 @@ function Desktop({ app, nudge, onOpen }: { app: App; nudge: string | null; onOpe
   return (
     <div className="space-y-4">
       <p className="text-lg font-medium">You have a new notification. Open the app that has it.</p>
-      <nav aria-label="Apps" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <nav aria-label="Apps" className="grid grid-cols-2 gap-3">
         {APPS.map((a) => {
           const hasNews = a.id === app;
           return (
@@ -405,11 +413,10 @@ function Desktop({ app, nudge, onOpen }: { app: App; nudge: string | null; onOpe
               type="button"
               onClick={() => onOpen(a.id)}
               className="panel flex min-h-28 flex-col items-start justify-between gap-3 p-4 text-left transition-colors hover:bg-wash"
-              aria-label={hasNews ? `${a.label}, 1 new notification` : a.label}
             >
-              <span aria-hidden="true" className="flex w-full items-start justify-between">
-                <span className="font-mono text-2xl font-medium leading-none">{a.glyph}</span>
-                {hasNews && <span className="cap rounded-[3px] bg-foreground px-2 py-0.5 text-background">1 new</span>}
+              <span className="flex w-full items-start justify-between">
+                <span aria-hidden="true" className="font-mono text-2xl font-medium leading-none">{a.glyph}</span>
+                {hasNews && <span className="cap rounded-[3px] bg-foreground px-2 py-0.5 text-background">1 new<span className="sr-only"> notification in </span></span>}
               </span>
               <span className="font-medium leading-tight">{a.label}</span>
             </button>

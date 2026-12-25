@@ -5,6 +5,7 @@ import { AccountMenu } from "./account-menu";
 import { AgentFace } from "./agent-face";
 import { AgentGaze } from "./agent-gaze";
 import { NavLinks } from "./nav-links";
+import { SolvedStrip } from "./solved-strip";
 import { WarmUp } from "./warm-up";
 import "./globals.css";
 
@@ -38,16 +39,19 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script src="/trusted-types.js" />
       </head>
       <body className="min-h-full flex flex-col">
-        <header className="border-b border-line">
-          <div className="wrap flex min-h-[calc(var(--header)-1px)] flex-wrap items-center justify-between gap-x-6 py-2">
-            <Link href="/" className="flex min-h-11 items-center gap-2.5 text-[19px] font-semibold tracking-tight">
-              <AgentFace className="h-[34px] w-9" />
-              AgentDrills
-            </Link>
-            <nav aria-label="Main" className="-mx-3 flex flex-wrap items-center sm:mx-0 sm:gap-1">
-              <NavLinks />
-              <AccountMenu />
-            </nav>
+        <header className="top">
+          <div className="top-bar frame dk">
+            <div className="flex flex-wrap items-center gap-x-1">
+              <Link href="/" className="flex min-h-11 w-full items-center gap-2.5 pl-1.5 pr-3 font-semibold min-[561px]:w-auto">
+                <AgentFace className="h-[30px] w-8" />
+                AgentDrills
+              </Link>
+              <nav aria-label="Main" className="flex flex-wrap items-center">
+                <NavLinks />
+                <AccountMenu />
+              </nav>
+            </div>
+            <SolvedStrip />
           </div>
         </header>
         {/* The loading screen covers the stage, and the page opens over it (globals.css). */}

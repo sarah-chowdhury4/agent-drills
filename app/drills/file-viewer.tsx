@@ -29,7 +29,7 @@ export function FileViewer({ files, active, onActiveChange, onSelect, selected, 
   const isDiff = file.language === "diff";
 
   return (
-    <div className="panel overflow-hidden">
+    <div className="win frame dk">
       <div role="tablist" aria-label="Files" className="flex overflow-x-auto border-b border-line">
         {files.map((f, i) => (
           <button
@@ -71,7 +71,7 @@ export function FileViewer({ files, active, onActiveChange, onSelect, selected, 
                   <button
                     type="button"
                     aria-pressed={isSelected}
-                    aria-label={`Line ${line}: ${text || "blank"}`}
+                    aria-label={`Line ${line} ${text || "blank"}`}
                     onClick={() => onSelect({ file: file.path, line })}
                     className="line-pick flex w-full text-left"
                   >

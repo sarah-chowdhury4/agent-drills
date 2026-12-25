@@ -1,11 +1,12 @@
 "use client"; // Error boundaries must be Client Components
 
 import Link from "next/link";
+import { SplitPage } from "./split";
 
 /** Any unexpected error inside a page: say so plainly, offer a retry. No error details are shown. */
 export default function Error({ retry }: { error: unknown; retry: () => void }) {
   return (
-    <main className="mx-auto flex w-full max-w-xl flex-1 flex-col justify-center gap-4 px-6 py-16">
+    <SplitPage>
       <h1 className="title-sm">Something went wrong</h1>
       <p className="text-lg text-muted">
         This page hit an error. Your saved progress is safe. If it keeps happening, the server may be waking up: wait a few seconds and try again.
@@ -18,6 +19,6 @@ export default function Error({ retry }: { error: unknown; retry: () => void }) 
           Home
         </Link>
       </div>
-    </main>
+    </SplitPage>
   );
 }

@@ -8,7 +8,7 @@ import { useSession } from "@/lib/use-session";
 import { splitWeeks, weekLabel, type Week } from "@/lib/weeks";
 import { LoadingRings } from "../loading-rings";
 import { WeekTabs } from "../week-tabs";
-import { DrillCards } from "./drill-cards";
+import { DrillRows } from "./drill-rows";
 
 /**
  * Approved drills for players (RLS hides drafts), in two tabs: this week's, and every older one by
@@ -32,12 +32,11 @@ export function DrillList() {
   const { latest, past } = splitWeeks(ready.rows, ready.now, (d) => d.published_at);
   const picked = ready.picked ?? new Set<string>();
   const guest = session.status !== "signed-in";
-  const list = (rows: Row[]) => <DrillCards rows={rows} done={ready.done} guest={guest} />;
-  const shown = showPast ? past.flatMap((w) => w.rows) : (latest?.rows ?? []);
-  const count = guest || !shown.length ? undefined : `${shown.filter((d) => ready.done.get(d.id)).length} of ${shown.length} solved`;
+  const group = (id: string, title: string, rows: Row[]) => <DrillRows key={id} id={id} title={title} rows={rows} done={ready.done} guest={guest} />;
+  const weekOf = (w: Week<Row>) => `Week of ${weekLabel(w.start, ready.now)}`;
   return (
     <div className="space-y-7">
-      <WeekTabs path="/drills" label="Which drills" past="Past drills" showPast={showPast} count={count} />
+      <WeekTabs path="/drills" label="Which drills" past="Past drills" showPast={showPast} />
       {guest && (
         <p className="max-w-prose text-muted">
           Without an account you can play the sample drill.{" "}
@@ -50,7 +49,13 @@ export function DrillList() {
         </p>
       )}
       {showPast ? (
-        <PastWeeks guest={guest} weeks={past} now={ready.now} renderList={(rows) => list(forToolsFirst(rows, picked))} />
+        past.length === 0 ? (
+          <p className="text-muted">
+            {guest ? "Past drills are for people with an account." : "No past drills yet. The latest drills move here when newer ones arrive."}
+          </p>
+        ) : (
+          past.map((w) => group(`week-${w.start.toISOString().slice(0, 10)}`, weekOf(w), forToolsFirst(w.rows, picked)))
+        )
       ) : latest === null ? (
         <p className="text-muted">No drills yet. New drills arrive on Mondays.</p>
       ) : (
@@ -61,7 +66,7 @@ export function DrillList() {
               New drills arrive on Mondays. Until then, here are the latest ones, from the week of {weekLabel(latest.start, ready.now)}.
             </p>
           )}
-          {picked.size === 0 ? list(latest.rows) : <ByTools rows={latest.rows} picked={picked} renderList={list} />}
+          {picked.size === 0 ? group("latest", guest ? "Sample drill" : weekOf(latest), latest.rows) : <ByTools rows={latest.rows} picked={picked} renderGroup={group} />}
         </>
       )}
     </div>
@@ -73,43 +78,15 @@ function forToolsFirst(rows: Row[], picked: Set<string>): Row[] {
   return [...forYou, ...others];
 }
 
-function PastWeeks(props: { guest: boolean; weeks: Week<Row>[]; now: Date; renderList: (rows: Row[]) => React.ReactNode }) {
-  const { guest, weeks, now, renderList } = props;
-  if (weeks.length === 0) {
-    return (
-      <p className="text-muted">
-        {guest ? "Past drills are for people with an account." : "No past drills yet. The latest drills move here when newer ones arrive."}
-      </p>
-    );
-  }
-  return weeks.map((w) => {
-    const id = `week-${w.start.toISOString().slice(0, 10)}`;
-    return (
-      <section key={id} className="space-y-3.5" aria-labelledby={id}>
-        <h2 id={id} className="text-[19px] font-medium">Week of {weekLabel(w.start, now)}</h2>
-        {renderList(w.rows)}
-      </section>
-    );
-  });
-}
-
-function ByTools({ rows, picked, renderList }: { rows: Row[]; picked: Set<string>; renderList: (rows: Row[]) => React.ReactNode }) {
+function ByTools({ rows, picked, renderGroup }: { rows: Row[]; picked: Set<string>; renderGroup: (id: string, title: string, rows: Row[]) => React.ReactNode }) {
   const { forYou, others } = splitByTools(rows, picked);
   return (
     <>
-      <section className="space-y-3.5" aria-labelledby="for-you">
-        <div className="flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="for-you" className="text-[19px] font-medium">For your tools</h2>
-          <Link href="/tools" className="link text-sm">Change your tools</Link>
-        </div>
-        {forYou.length ? renderList(forYou) : <p className="text-sm text-muted">None of these drills are about your tools.</p>}
-      </section>
-      {others.length > 0 && (
-        <section className="space-y-3.5" aria-labelledby="other-drills">
-          <h2 id="other-drills" className="text-[19px] font-medium">Other drills</h2>
-          {renderList(others)}
-        </section>
-      )}
+      <div className="space-y-3">
+        {forYou.length ? renderGroup("for-you", "For your tools", forYou) : <p className="text-muted">None of these drills are about your tools.</p>}
+        <Link href="/tools" className="link inline-flex min-h-11 items-center">Change your tools</Link>
+      </div>
+      {others.length > 0 && renderGroup("other-drills", "Other drills", others)}
     </>
   );
 }

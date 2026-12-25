@@ -6,8 +6,11 @@ export const metadata: Metadata = { title: "Privacy · AgentDrills" };
 /** What AgentDrills stores, why, and how to have it deleted. Keep in step with the migrations. */
 export default function PrivacyPage() {
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 space-y-10 px-6 py-10 leading-7">
-      <h1 className="title-sm">Privacy</h1>
+    <main className="sheet flex-1 leading-7">
+      <div className="sheet-side">
+        <h1 className="title-sm">Privacy</h1>
+      </div>
+      <div className="max-w-[70ch] space-y-10 min-[861px]:pt-2">
       <p>
         AgentDrills is a free training app. It has no ads, no third-party trackers and no analytics scripts. This page lists everything it stores.
       </p>
@@ -66,6 +69,7 @@ export default function PrivacyPage() {
           Back to AgentDrills
         </Link>
       </p>
+      </div>
     </main>
   );
 }

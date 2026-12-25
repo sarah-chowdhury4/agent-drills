@@ -6,7 +6,7 @@ export const metadata: Metadata = { title: "Review queue · AgentDrills", robots
 
 export default function EditorPage() {
   return (
-    <main className="wrap flex-1 pb-16 pt-[clamp(28px,4vw,50px)]">
+    <main className="wrap clear flex-1 pb-16">
       <h1 className="mb-6 title-sm">Review queue</h1>
       <StudySwitch />
       <EditorQueue />

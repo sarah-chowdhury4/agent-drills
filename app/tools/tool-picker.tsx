@@ -6,6 +6,7 @@ import { backend } from "@/lib/backend";
 import { diffPicks, KIND_LABELS, type Tool } from "@/lib/tools";
 import { useSession } from "@/lib/use-session";
 import { LoadingRings } from "../loading-rings";
+import { Split } from "../split";
 
 type Load = { status: "loading" } | { status: "error" } | { status: "ready"; tools: Tool[]; saved: Set<number> };
 
@@ -44,18 +45,18 @@ export function ToolPicker() {
   }
   if (session.status === "signed-out") {
     return (
-      <div className="space-y-3">
+      <Split>
         <h1 className="title-sm">Your tools</h1>
-        <p>Sign in to pick the tools you use, so drills about them come first.</p>
+        <p className="max-w-[46ch] text-lg text-muted">Sign in to pick the tools you use, so drills about them come first.</p>
         <Link href="/sign-in?next=/tools" className="btn">
           Sign in
         </Link>
-      </div>
+      </Split>
     );
   }
   if (session.status === "error" || load.status === "error") {
     return (
-      <p role="alert" className="text-rose-700 dark:text-rose-400">
+      <p role="alert" className="wrap clear pb-16 text-rose-700 dark:text-rose-400">
         We couldn&apos;t load the tools. Check your connection and reload the page.
       </p>
     );
@@ -98,47 +99,49 @@ export function ToolPicker() {
   const kinds = Object.keys(KIND_LABELS) as Tool["kind"][];
   return (
     <form
-      className="space-y-10"
+      className="sheet"
       onSubmit={(e) => {
         e.preventDefault();
         void save();
       }}
     >
-      <header className="space-y-2">
+      <header className="sheet-side">
         <h1 className="title-sm">Which tools do you use?</h1>
         <p className="text-lg text-muted">
           Drills about these come first in the list. You can still play every drill, and change this any time.
         </p>
       </header>
-      {kinds.map((kind) => {
-        const tools = load.tools.filter((t) => t.kind === kind);
-        if (!tools.length) return null;
-        return (
-          <fieldset key={kind} className="space-y-2">
-            <legend className="heading mb-4">{KIND_LABELS[kind]}</legend>
-            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-              {tools.map((t) => (
-                <label key={t.id} className="panel flex min-h-14 items-center gap-3 px-4 py-2 transition-colors hover:bg-wash">
-                  <input type="checkbox" checked={picked.has(t.id)} onChange={() => toggle(t.id)} />
-                  {t.name}
-                </label>
-              ))}
-            </div>
-          </fieldset>
-        );
-      })}
-      <div className="flex flex-wrap items-center gap-4">
-        <button type="submit" disabled={!changed || saving} className="btn">
-          {saving ? "Saving…" : "Save my tools"}
-        </button>
-        <Link href="/drills" className="link text-sm">
-          Go to drills
-        </Link>
-        {message && (
-          <p role={message.ok ? "status" : "alert"} className={message.ok ? "text-sm text-emerald-700 dark:text-emerald-400" : "text-sm text-rose-700 dark:text-rose-400"}>
-            {message.text}
-          </p>
-        )}
+      <div className="space-y-10">
+        {kinds.map((kind) => {
+          const tools = load.tools.filter((t) => t.kind === kind);
+          if (!tools.length) return null;
+          return (
+            <fieldset key={kind} className="space-y-2">
+              <legend className="heading mb-4">{KIND_LABELS[kind]}</legend>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {tools.map((t) => (
+                  <label key={t.id} className="panel flex min-h-14 items-center gap-3 px-4 py-2 transition-colors hover:bg-wash">
+                    <input type="checkbox" checked={picked.has(t.id)} onChange={() => toggle(t.id)} />
+                    {t.name}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          );
+        })}
+        <div className="flex flex-wrap items-center gap-4">
+          <button type="submit" disabled={!changed || saving} className="btn">
+            {saving ? "Saving…" : "Save my tools"}
+          </button>
+          <Link href="/drills" className="link text-sm">
+            Go to drills
+          </Link>
+          {message && (
+            <p role={message.ok ? "status" : "alert"} className={message.ok ? "text-sm text-emerald-700 dark:text-emerald-400" : "text-sm text-rose-700 dark:text-rose-400"}>
+              {message.text}
+            </p>
+          )}
+        </div>
       </div>
     </form>
   );

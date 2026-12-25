@@ -1,5 +1,5 @@
-// The two canvas drawings: the rings of the loading screen, and text turning into bits on its way
-// into the agent. Each starts drawing and returns a function that stops it.
+// The canvas drawings: the rings of the loading screen, text turning into bits on its way into the
+// agent, and the faint text behind the dark areas. Each starts drawing and returns a function that stops it.
 
 const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -83,11 +83,10 @@ const mod = (n: number, m: number) => ((n % m) + m) % m;
 
 /**
  * The text of the stream, line by line. Every so often one message, on a random line, turns out to be
- * poisoned: it comes in looking like the rest, turns red, and runs into the agent. Poisoned messages come
- * from `poison`, or are the line's own text without it. A character keeps its id as it moves; its cell is
+ * poisoned: it comes in looking like the rest, turns red, and runs into the agent. A character keeps its id as it moves; its cell is
  * the id plus the line's offset, so the end of a message arrives first.
  */
-export function createLanes(lines: string[], poison?: string[], random: () => number = Math.random) {
+export function createLanes(lines: string[], poison: string[], random: () => number = Math.random) {
   const lanes = lines.map((text) => ({ source: `${text}    `, shift: 0 }));
   let bad: { lane: number; text: string; start: number; end: number; turned: number } | null = null;
   let last = -1;
@@ -106,7 +105,7 @@ export function createLanes(lines: string[], poison?: string[], random: () => nu
       .sort((a, b) => a.wait - b.wait);
     const soon = options.filter(({ wait }) => wait <= 12);
     const { lane, end } = soon.length ? soon[Math.floor(random() * soon.length)] : options[0];
-    const text = poison ? `${poison[Math.floor(random() * poison.length)]}    ` : lanes[lane].source;
+    const text = `${poison[Math.floor(random() * poison.length)]}    `;
     bad = { lane, text, start: end - text.length, end, turned: 0 };
     last = lane;
     first = false;
@@ -147,7 +146,7 @@ export function createLanes(lines: string[], poison?: string[], random: () => nu
  * face, and back into text near the pointer. `onHit` hears when a poisoned message reaches the face and when
  * it has passed. Drawn once, without moving, for people who ask for less motion.
  */
-export function drawStream(box: HTMLElement, canvas: HTMLCanvasElement, face: Element, text: { lines: string[]; poison?: string[] }, onHit: (hit: boolean) => void): () => void {
+export function drawStream(box: HTMLElement, canvas: HTMLCanvasElement, face: Element, text: { lines: string[]; poison: string[] }, onHit: (hit: boolean) => void): () => void {
   const { lines } = text;
   const lanes = createLanes(lines, text.poison);
   let hit = false;
@@ -168,7 +167,7 @@ export function drawStream(box: HTMLElement, canvas: HTMLCanvasElement, face: El
     const sized = fit(canvas);
     if (!sized || !lines.length) return;
     const [ctx, w, h] = sized;
-    const css = getComputedStyle(document.documentElement);
+    const css = getComputedStyle(box);
     const [ink, ground, muted, red, redInk] = ["--foreground", "--background", "--muted", "--red", "--red-ink"].map((v) => css.getPropertyValue(v).trim());
     const { x: faceX, top: faceTop } = place;
     const lane = (place.height * 0.68) / lines.length;
@@ -268,5 +267,130 @@ export function drawStream(box: HTMLElement, canvas: HTMLCanvasElement, face: El
     dark.removeEventListener("change", draw);
     box.removeEventListener("pointermove", onMove);
     box.removeEventListener("pointerleave", onLeave);
+  };
+}
+
+const FIELD_ROW = 13;
+
+/** The agent's shape, as app/agent-face.tsx draws it, `s` wide. */
+function agentShape(ctx: CanvasRenderingContext2D, x: number, y: number, s: number) {
+  const u = s / 200;
+  ctx.fillRect(x + 92 * u, y + 16 * u, 16 * u, 32 * u);
+  ctx.beginPath();
+  ctx.arc(x + 100 * u, y + 16 * u, 14 * u, 0, 7);
+  ctx.roundRect(x + 6 * u, y + 44 * u, 188 * u, 142 * u, 38 * u);
+  ctx.fill();
+  ctx.globalCompositeOperation = "destination-out";
+  for (const cx of [66, 134]) {
+    ctx.beginPath();
+    ctx.ellipse(x + cx * u, y + 110 * u, 17 * u, 31 * u, 0, 0, 7);
+    ctx.fill();
+  }
+}
+
+/**
+ * Faint text all over the canvas, with a shape lit up in it as bits: the agent, or a few characters.
+ * The shape is on the right, beside the page's words, or in the middle when it has the panel to itself.
+ * On narrow screens the words need the whole width, so only the text is drawn.
+ */
+export function drawField(canvas: HTMLCanvasElement, words: string[], shape: "agent" | { text: string }, alone: boolean): () => void {
+  const mono = monoFont();
+  const source = `${words.join("   ").toUpperCase()}   `;
+  let seen = 0; // when it was first on screen: the shape lights up from then
+  let tick = 0;
+
+  /** Which cells the shape covers. */
+  const mask = (w: number, h: number, cell: number, cols: number, rows: number): boolean[] | null => {
+    if (!alone && innerWidth < 861) return null;
+    const m = document.createElement("canvas");
+    m.width = w;
+    m.height = h;
+    const ctx = m.getContext("2d", { willReadFrequently: true });
+    if (!ctx || !w || !h) return null;
+    ctx.fillStyle = "#fff";
+    const left = alone ? w * 0.12 : w * 0.64;
+    const width = (alone ? w * 0.88 : w * 0.94) - left;
+    if (shape === "agent") {
+      const s = Math.min(width, h * 0.7, 430);
+      agentShape(ctx, left + (width - s) / 2, (h - s * 0.93) / 2 + (alone ? 0 : 30), s);
+    } else {
+      ctx.font = `700 100px ${mono}`;
+      const size = Math.min((width / ctx.measureText(shape.text).width) * 100, h * 0.6);
+      ctx.font = `700 ${size}px ${mono}`;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(shape.text, left + width / 2, h / 2);
+    }
+    const px = ctx.getImageData(0, 0, w, h).data;
+    return Array.from({ length: rows * cols }, (_, i) => {
+      const x = Math.min(w - 1, Math.floor(((i % cols) + 0.5) * cell));
+      const y = Math.min(h - 1, Math.floor((Math.floor(i / cols) + 0.5) * FIELD_ROW));
+      return px[(y * w + x) * 4 + 3] > 110;
+    });
+  };
+
+  let sized = "";
+  let lit: boolean[] | null = null;
+  const draw = () => {
+    const box = fit(canvas);
+    if (!box) return;
+    const [ctx, w, h] = box;
+    const css = getComputedStyle(canvas);
+    const ink = css.getPropertyValue("--foreground").trim();
+    ctx.font = `600 11px ${mono}`;
+    ctx.textAlign = "left";
+    const cell = ctx.measureText("M").width;
+    const cols = Math.ceil(w / cell);
+    const rows = Math.ceil(h / FIELD_ROW);
+    if (sized !== `${w} ${h} ${cell}`) {
+      sized = `${w} ${h} ${cell}`;
+      lit = mask(w, h, cell, cols, rows);
+    }
+    ctx.fillStyle = ink;
+    ctx.globalAlpha = 0.08;
+    for (let r = 0; r < rows; r++) {
+      const line = Array.from({ length: cols }, (_, c) => source[(c + r * 23) % source.length]).join("");
+      ctx.fillText(line, 0, (r + 0.5) * FIELD_ROW);
+    }
+    ctx.globalAlpha = 1;
+    if (!lit) return;
+    const shown = still() ? 1 : seen && (performance.now() - seen) / 1100;
+    ctx.textAlign = "center";
+    lit.forEach((on, i) => {
+      const c = i % cols;
+      const r = Math.floor(i / cols);
+      if (!on || noise(r, c) > shown) return;
+      const bit = noise(c, r + (noise(i, tick >> 4) < 0.06 ? tick : 0)) < 0.5;
+      ctx.fillText(bit ? "1" : "0", (c + 0.5) * cell, (r + 0.5) * FIELD_ROW);
+    });
+  };
+
+  let frame = 0;
+  let last = 0;
+  const loop = (t: number) => {
+    if (t - last > 110) {
+      last = t;
+      const b = canvas.getBoundingClientRect();
+      if (lit && b.bottom > 0 && b.top < innerHeight) {
+        seen ||= t;
+        tick++;
+        draw();
+      }
+    }
+    frame = requestAnimationFrame(loop);
+  };
+  const resized = new ResizeObserver(draw);
+  resized.observe(canvas);
+  const dark = matchMedia("(prefers-color-scheme: dark)");
+  dark.addEventListener("change", draw);
+  document.fonts.ready.then(() => {
+    sized = ""; // the shape may be drawn in the font
+    draw();
+  });
+  if (!still()) frame = requestAnimationFrame(loop);
+  return () => {
+    cancelAnimationFrame(frame);
+    resized.disconnect();
+    dark.removeEventListener("change", draw);
   };
 }

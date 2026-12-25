@@ -7,7 +7,7 @@ import { studyInvite, type StudyInvite } from "@/lib/study";
 import { readStudyStatus } from "@/lib/study-status";
 import { useSession } from "@/lib/use-session";
 
-/** Across the top of the home page while the study is open, except for people who have finished it. */
+/** At the foot of the home page's first screen while the study is open, except for people who have finished it. */
 export function StudyBanner() {
   const session = useSession();
   const userId = session.status === "signed-in" ? session.userId : null;
@@ -35,8 +35,8 @@ export function StudyBanner() {
 
   if (!invite) return null;
   return (
-    <aside aria-label="Study" className="border-b border-line bg-wash">
-      <div className="wrap flex flex-wrap items-center justify-center gap-x-5 gap-y-2 py-3 text-center">
+    <aside aria-label="Study" className="mt-3 rounded-lg bg-wash min-[861px]:absolute min-[861px]:bottom-7 min-[861px]:left-(--side) min-[861px]:right-(--gut)">
+      <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-2 px-4 py-3">
         <p>{invite === "join" ? "There's a study open that you can participate in." : "You've started the study but haven't finished it."}</p>
         <Link href="/study" className="btn btn-sm">
           {invite === "join" ? "Take me there" : "Carry on"}

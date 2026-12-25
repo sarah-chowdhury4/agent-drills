@@ -24,6 +24,7 @@ import {
 import { readStudyStatus } from "@/lib/study-status";
 import { useSession } from "@/lib/use-session";
 import { DrillPlayer } from "../drills/drill-player";
+import { Split } from "../split";
 import { AssessmentQuestion } from "./assessment-question";
 import { LoadingRings } from "../loading-rings";
 
@@ -107,6 +108,13 @@ export function StudyFlow() {
   }, [session.status, refresh]);
 
   // A drill sets the tab title to its own; put the study's back for the other steps.
+  // Each step is a new screen, so it starts at the top, not where the last one was scrolled to.
+  const now = load.status === "ready" ? load.step : null;
+  const screen = now?.at === "test" ? now.item.id : now?.at === "drill" ? now.slug : now?.at;
+  useEffect(() => {
+    if (screen) window.scrollTo(0, 0);
+  }, [screen]);
+
   const stepAt = load.status === "ready" ? load.step.at : null;
   useEffect(() => {
     if (stepAt && stepAt !== "drill") document.title = "The study · AgentDrills";
@@ -140,7 +148,7 @@ export function StudyFlow() {
   }
   if (session.status === "error" || load.status === "error") {
     return (
-      <p role="alert" className="text-rose-700 dark:text-rose-400">
+      <p role="alert" className="wrap clear pb-16 text-rose-700 dark:text-rose-400">
         We couldn&apos;t load the study. Check your connection and reload the page.
       </p>
     );
@@ -148,7 +156,7 @@ export function StudyFlow() {
   if (session.status === "signed-out") {
     if (!status?.open) return <Closed signedIn={false} />;
     return (
-      <div className="space-y-4">
+      <div className="wrap clear space-y-4 pb-16">
         <Intro />
         <p className="leading-7">To take part, sign in or create a free account. Your answers are saved to it, so you can stop and carry on later.</p>
         <Link href="/sign-in?next=/study" className="btn">
@@ -161,14 +169,55 @@ export function StudyFlow() {
 
   const { step } = load;
   if (load.access === "closed") return <Closed signedIn />;
-  return (
-    <div className="space-y-6">
+  // On a split screen (a question or a drill) this goes at the top of the left half.
+  const intro = (
+    <>
       {load.access === "finish-up" && load.finishBy && (
         <p className="rounded-lg bg-wash px-4 py-3">
           The study has closed to new people. You&apos;d already started, so you can finish until {formatWhen(load.finishBy)}.
         </p>
       )}
       {step.at !== "consent" && step.at !== "results" && <Progress step={step} />}
+    </>
+  );
+  const failed = error && (
+    <p role="alert" className="text-rose-700 dark:text-rose-400">
+      {error}
+    </p>
+  );
+  if (step.at === "test") {
+    return (
+      <AssessmentQuestion
+        key={step.item.id}
+        item={step.item}
+        intro={intro}
+        failed={failed}
+        label={`${step.phase === "pre" ? "Before the drills" : "After the drills"}: question ${step.number} of ${step.total}`}
+        busy={busy}
+        onAnswer={(answer, ms) => call("submit_assessment_answer", { p_item_id: step.item.id, p_answer: answer, p_time_ms: ms })}
+      />
+    );
+  }
+  if (step.at === "drill") {
+    return (
+      <DrillPlayer
+        key={step.slug}
+        slug={step.slug}
+        intro={
+          <>
+            {intro}
+            <p className="cap text-muted">
+              Drill {step.number} of {step.total}. This time you get feedback, a hint and a second try.
+            </p>
+          </>
+        }
+        onFinished={() => void refresh()}
+      />
+    );
+  }
+  return (
+    <div className="wrap clear space-y-6 pb-16">
+      {intro}
       {step.at === "consent" && (
         <Consent
           busy={busy}
@@ -176,37 +225,16 @@ export function StudyFlow() {
           onStart={(background, length) => call("start_study", { p_background: background, p_length: length })}
         />
       )}
-      {step.at === "test" && (
-        <AssessmentQuestion
-          key={step.item.id}
-          item={step.item}
-          label={`${step.phase === "pre" ? "Before the drills" : "After the drills"}: question ${step.number} of ${step.total}`}
-          busy={busy}
-          onAnswer={(answer, ms) => call("submit_assessment_answer", { p_item_id: step.item.id, p_answer: answer, p_time_ms: ms })}
-        />
-      )}
-      {step.at === "drill" && (
-        <div className="space-y-6">
-          <p className="cap text-muted">
-            Drill {step.number} of {step.total}. This time you get feedback, a hint and a second try.
-          </p>
-          <DrillPlayer key={step.slug} slug={step.slug} onFinished={() => void refresh()} />
-        </div>
-      )}
       {step.at === "feedback" && <Feedback busy={busy} onFinish={(f) => call("finish_study", { p_useful: f.useful, p_text: f.text, p_habit_articles: f.articles, p_habit_drills: f.drills })} />}
       {step.at === "results" && <Results results={load.results} />}
-      {error && (
-        <p role="alert" className="text-rose-700 dark:text-rose-400">
-          {error}
-        </p>
-      )}
+      {failed}
     </div>
   );
 }
 
 function Closed({ signedIn }: { signedIn: boolean }) {
   return (
-    <div className="max-w-3xl space-y-5">
+    <Split>
       <h1 className="title-sm">The study is closed</h1>
       <p className="text-lg text-muted">
         It isn&apos;t taking answers right now. Thank you to everyone who took part. The drills are open to anyone.
@@ -221,7 +249,7 @@ function Closed({ signedIn }: { signedIn: boolean }) {
           </Link>
         )}
       </div>
-    </div>
+    </Split>
   );
 }
 

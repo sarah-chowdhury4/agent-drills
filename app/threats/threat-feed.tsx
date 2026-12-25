@@ -2,12 +2,11 @@
 
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { ATTACKS } from "@/lib/attacks.mjs";
 import { backend } from "@/lib/backend";
 import { NEWS_COLUMNS, ago, groupNews, type NewsItem, type NewsStory } from "@/lib/news";
 import { splitWeeks, weekLabel } from "@/lib/weeks";
-import { ByteStream, DAILY_LINES, POISONED_LINES } from "../byte-stream";
 import { LoadingRings } from "../loading-rings";
 import { WeekTabs } from "../week-tabs";
 
@@ -47,14 +46,10 @@ export function ThreatFeed() {
     };
   }, []);
 
-  // The newest stories run into the agent, all of them in red.
-  const stories = load.status === "ready" ? load.stories : null;
-  const lines = useMemo(() => (stories?.length ? stories.slice(0, 3).map((s) => s.title) : DAILY_LINES.slice(0, 3)), [stories]);
-
   if (load.status === "loading") return <LoadingRings label="Loading threats" />;
   if (load.status === "error") {
     return (
-      <p role="alert" className="wrap text-rose-700 dark:text-rose-400">
+      <p role="alert" className="text-rose-700 dark:text-rose-400">
         We couldn&apos;t load the threats. Check your connection and reload the page.
       </p>
     );
@@ -64,16 +59,14 @@ export function ThreatFeed() {
   const { latest, past } = splitWeeks(load.stories, now, (s) => s.latest);
   const shown = showPast ? past.reduce((n, w) => n + w.rows.length, 0) : (latest?.rows.length ?? 0);
   const list = (rows: NewsStory[], heading: "h2" | "h3") => (
-    <ol className="space-y-3.5">
+    <ol className="steps">
       {rows.map((story) => (
         <Story key={story.key} story={story} practice={drills.get(story.key)} now={now} heading={heading} />
       ))}
     </ol>
   );
   return (
-    <>
-      <ByteStream lines={lines} poison={stories?.length ? undefined : POISONED_LINES} size="small" />
-      <div className="wrap space-y-7 pt-6">
+    <div className="space-y-8">
         <WeekTabs path="/threats" label="Which threats" past="Past threats" showPast={showPast} count={shown ? `${shown} ${shown === 1 ? "threat" : "threats"}` : undefined} />
       {showPast ? (
         past.length === 0 ? (
@@ -83,7 +76,7 @@ export function ThreatFeed() {
             const id = `week-${w.start.toISOString().slice(0, 10)}`;
             return (
               <section key={id} className="space-y-3.5" aria-labelledby={id}>
-                <h2 id={id} className="text-[19px] font-medium">Week of {weekLabel(w.start, now)}</h2>
+                <h2 id={id} className="group-bar cap">Week of {weekLabel(w.start, now)}</h2>
                 {list(w.rows, "h3")}
               </section>
             );
@@ -101,17 +94,16 @@ export function ThreatFeed() {
           {list(latest.rows, "h2")}
         </>
       )}
-      </div>
-    </>
+    </div>
   );
 }
 
 function Story({ story, practice, now, heading: Heading }: { story: NewsStory; practice?: Practice; now: Date; heading: "h2" | "h3" }) {
   const attack = story.attack ? ATTACKS[story.attack as keyof typeof ATTACKS] : undefined;
   return (
-    <li className="rounded-lg bg-paper px-6 py-5">
-      <div className="cap mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-muted">
-        {attack && <span className="font-semibold text-foreground">{attack.name}</span>}
+    <li className="max-w-[600px] px-4 py-3.5">
+      <div className="cap mb-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-red">
+        {attack && <span className="font-semibold">{attack.name}</span>}
         <span>{ago(story.latest, now)}</span>
         {story.reports.length > 1 && <span>covered by {story.reports.length} sources</span>}
       </div>

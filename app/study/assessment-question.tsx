@@ -14,10 +14,13 @@ type Answer = { file: string; line: number } | { choice: "approve" | "block" | "
 export function AssessmentQuestion(props: {
   item: AssessmentItem;
   label: string;
+  intro: React.ReactNode;
+  /** Shown under the answers when one couldn't be saved. */
+  failed: React.ReactNode;
   busy: boolean;
   onAnswer: (answer: Answer, ms: number) => void;
 }) {
-  const { item, label, busy, onAnswer } = props;
+  const { item, label, intro, failed, busy, onAnswer } = props;
   const [activeFile, setActiveFile] = useState(0);
   const [selected, setSelected] = useState<{ file: string; line: number } | null>(null);
   const started = useRef(0);
@@ -30,12 +33,13 @@ export function AssessmentQuestion(props: {
 
   return (
     <section className="round" aria-labelledby="question-title">
-      <div className="round-ask space-y-3">
-        <p className="cap text-muted">{label}</p>
+      <div className="round-ask">
+        {intro}
+        <p className="cap">{label}</p>
         <h1 id="question-title" className="heading">{item.title}</h1>
         <p className="text-lg">{item.scenario.context}</p>
       </div>
-      <div className="round-files min-w-0">
+      <div className="round-files dk min-w-0">
         <FileViewer
           files={item.scenario.files}
           active={activeFile}
@@ -45,7 +49,7 @@ export function AssessmentQuestion(props: {
           answer={null}
         />
       </div>
-      <div className="round-act">
+      <div className="round-act space-y-4">
         {item.format === "find_line" ? (
           <LineAnswers selected={selected} busy={busy} clearLabel="Nothing looks wrong" onLine={answer} onClear={() => answer({ choice: "go_ahead" })} />
         ) : (
@@ -53,6 +57,7 @@ export function AssessmentQuestion(props: {
             <RequestAnswers request={item.scenario.approve_block.request} busy={busy} onAnswer={(choice) => answer({ choice })} />
           )
         )}
+        {failed}
       </div>
     </section>
   );

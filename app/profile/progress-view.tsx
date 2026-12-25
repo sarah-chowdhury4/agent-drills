@@ -6,6 +6,7 @@ import { monthLine, type Progress } from "@/lib/progress";
 import { useProgress } from "@/lib/use-progress";
 import { Bits } from "../bits";
 import { LoadingRings } from "../loading-rings";
+import { SplitPage } from "../split";
 import { ActivityHeatmap } from "./activity-heatmap";
 
 const LEVELS = { easy: "Easy", medium: "Medium", hard: "Hard" };
@@ -17,33 +18,35 @@ export function ProgressView() {
   if (load.status === "loading") return <LoadingRings label="Loading your progress" />;
   if (load.status === "signed-out") {
     return (
-      <div className="space-y-5">
+      <SplitPage>
         <h1 className="title">Your profile</h1>
-        <p className="max-w-prose text-lg">Sign in to save your answers and see which attacks you spot and which you miss.</p>
+        <p className="max-w-[46ch] text-lg text-muted">Sign in to save your answers and see which attacks you spot and which you miss.</p>
         <Link href="/sign-in?next=/profile" className="btn">
           Sign in
         </Link>
-      </div>
+      </SplitPage>
     );
   }
   if (load.status === "error") {
     return (
-      <p role="alert" className="text-rose-700 dark:text-rose-400">
-        We couldn&apos;t load your progress. Check your connection and reload the page.
-      </p>
+      <main className="flex-1">
+        <p role="alert" className="wrap clear pb-16 text-rose-700 dark:text-rose-400">
+          We couldn&apos;t load your progress. Check your connection and reload the page.
+        </p>
+      </main>
     );
   }
   const { progress: p, today } = load;
   const byAttack = new Map(p.by_attack.map((a) => [a.attack, a]));
 
   return (
-    <div className="space-y-14">
-      <div className="grid items-center gap-x-[clamp(28px,6vw,90px)] gap-y-8 min-[861px]:grid-cols-[minmax(0,1fr)_minmax(0,1.25fr)]">
-        <header className="grid justify-items-start gap-4">
+    <main className="flex-1">
+      <div className="split">
+        <header className="split-text">
           <h1 className="title">Your profile</h1>
-          <p className="text-lg">{monthLine(p.month)}</p>
+          <p className="text-lg text-muted">{monthLine(p.month)}</p>
           {p.played > 0 && (
-            <p className="text-muted">
+            <p className="text-lg text-muted">
               You&apos;ve played {p.played} {p.played === 1 ? "drill" : "drills"} and got {p.first_try} right on the first try.
             </p>
           )}
@@ -59,34 +62,39 @@ export function ProgressView() {
         <Solved progress={p} />
       </div>
 
-      <ActivityHeatmap days={p.days} today={today} isNew={p.played === 0 && p.days.length === 0} />
+      <div className="wrap space-y-16 py-16">
+        <ActivityHeatmap days={p.days} today={today} isNew={p.played === 0 && p.days.length === 0} />
 
-      <div className="grid gap-x-[clamp(28px,6vw,90px)] gap-y-12 min-[861px]:grid-cols-2">
-        <Bars
-          id="mastery"
-          title="Attacks you can spot"
-          rows={Object.entries(ATTACKS).map(([id, a]) => {
-            const s = byAttack.get(id);
-            return { name: a.name.charAt(0).toUpperCase() + a.name.slice(1), solved: s?.solved ?? 0, of: s?.played ?? 0, none: "Not practised yet" };
-          })}
-        />
-        {p.by_difficulty.length > 0 && (
-          <Bars id="difficulty" title="By difficulty" rows={p.by_difficulty.map((d) => ({ name: LEVELS[d.level], solved: d.solved, of: d.total, none: "None yet" }))} />
-        )}
+        <div className="grid gap-x-[clamp(28px,6vw,90px)] gap-y-12 min-[861px]:grid-cols-2">
+          <Bars
+            id="mastery"
+            title="Attacks you can spot"
+            rows={Object.entries(ATTACKS).map(([id, a]) => {
+              const s = byAttack.get(id);
+              return { name: a.name.charAt(0).toUpperCase() + a.name.slice(1), solved: s?.solved ?? 0, of: s?.played ?? 0, none: "Not practised yet" };
+            })}
+          />
+          {p.by_difficulty.length > 0 && (
+            <Bars id="difficulty" title="By difficulty" rows={p.by_difficulty.map((d) => ({ name: LEVELS[d.level], solved: d.solved, of: d.total, none: "None yet" }))} />
+          )}
+        </div>
       </div>
-    </div>
+    </main>
   );
 }
 
 /** Solved out of the drills live now, as a number and in binary. */
 function Solved({ progress: { solved, total } }: { progress: Progress }) {
   return (
-    <section aria-label="Drills solved" className="panel space-y-5 p-[clamp(20px,3vw,34px)]">
-      <p className="flex flex-wrap items-baseline gap-x-4">
-        <span className="text-[clamp(64px,9vw,120px)] font-medium leading-none tracking-tighter">{solved}</span>
-        <span className="text-xl text-muted">of {total} drills solved</span>
+    <section aria-label="Drills solved" className="split-art dk grid content-center gap-6 px-[clamp(20px,5vw,70px)] py-11">
+      <p className="text-[clamp(84px,11vw,156px)] font-medium leading-[0.9] tracking-[-0.06em]">
+        {solved}
+        <span aria-hidden="true">/</span>
+        <span className="sr-only"> of </span>
+        {total}
       </p>
-      <Bits solved={solved} total={total} large />
+      <Bits solved={solved} total={total} />
+      <p className="cap">Drills solved</p>
     </section>
   );
 }

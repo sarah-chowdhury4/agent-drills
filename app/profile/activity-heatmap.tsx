@@ -45,84 +45,86 @@ export function ActivityHeatmap({ days, today, isNew }: { days: Day[]; today: Da
 
   return (
     <section className="space-y-4" aria-labelledby="activity">
-      <h2 id="activity" className="heading">Activity in the last year</h2>
-      {total === 0 ? (
-        <p>{isNew ? "Your first drill will show up here." : "No answers in the last year."}</p>
-      ) : (
-        <p>
-          <strong className="font-semibold">{answers(total)}</strong> on {active} {active === 1 ? "day" : "days"}. Current streak:{" "}
-          <strong className="font-semibold">
-            {streak} {streak === 1 ? "day" : "days"}
-          </strong>
-          .
-        </p>
-      )}
-      <div ref={scroller} className="overflow-x-auto pb-1 [color-scheme:light_dark] [scrollbar-width:thin] [scroll-padding-left:2.5rem]" onPointerLeave={() => setPicked(null)}>
-        <table role="grid" aria-label="Answers per day, one column a week" className="border-separate border-spacing-0 text-sm text-muted">
-          <thead>
-            <tr>
-              <td className="sticky left-0 z-10 bg-background" />
-              {months.map((m, i) =>
-                m.label ? (
-                  <th key={i} colSpan={m.weeks} scope="colgroup" className="max-w-0 whitespace-nowrap p-0 pb-1 pl-px text-left font-normal">
-                    {m.label}
-                  </th>
-                ) : (
-                  <td key={i} colSpan={m.weeks} />
-                ),
-              )}
-            </tr>
-          </thead>
-          <tbody>
-            {WEEKDAYS.map((name, d) => (
-              <tr key={name}>
-                <th scope="row" className="sticky left-0 z-10 bg-background p-0 pr-1 text-left font-normal leading-none">
-                  <span className={d % 2 === 0 && d < 5 ? "" : "sr-only"}>{name.slice(0, 3)}</span>
-                </th>
-                {weeks.map((week, w) => {
-                  const day = week[d];
-                  if (!day) return <td key={w} className="p-0" />;
-                  return (
-                    <td
-                      key={w}
-                      data-day={day.day}
-                      tabIndex={day.day === stop ? 0 : -1}
-                      aria-label={describe(day)}
-                      onPointerEnter={() => setPicked(day)}
-                      onClick={() => setPicked(day)}
-                      onFocus={() => {
-                        setPicked(day);
-                        setStop(day.day);
-                      }}
-                      onBlur={() => setPicked(null)}
-                      onKeyDown={(e) => onKeyDown(e, w, d)}
-                      className="group p-[1.5px] outline-none"
-                    >
-                      <span
-                        className={`${SQUARE} ${SHADES[activityLevel(day.count)]} group-focus:outline-2 group-focus:outline-(--focus) group-hover:outline-2 group-hover:outline-foreground`}
-                      />
-                    </td>
-                  );
-                })}
+      <h2 id="activity" className="heading-lg">Activity in the last year</h2>
+      <div className="win frame dk space-y-4 p-[clamp(14px,2vw,22px)]">
+        {total === 0 ? (
+          <p className="font-mono text-[15px]">{isNew ? "Your first drill will show up here." : "No answers in the last year."}</p>
+        ) : (
+          <p className="font-mono text-[15px]">
+            <strong className="font-semibold">{answers(total)}</strong> on {active} {active === 1 ? "day" : "days"}. Current streak:{" "}
+            <strong className="font-semibold">
+              {streak} {streak === 1 ? "day" : "days"}
+            </strong>
+            .
+          </p>
+        )}
+        <div ref={scroller} className="overflow-x-auto pb-1 [color-scheme:light_dark] [scrollbar-width:thin] [scroll-padding-left:2.5rem]" onPointerLeave={() => setPicked(null)}>
+          <table role="grid" aria-label="Answers per day, one column a week" className="border-separate border-spacing-0 text-sm text-muted">
+            <thead>
+              <tr>
+                <td className="sticky left-0 z-10 bg-paper" />
+                {months.map((m, i) =>
+                  m.label ? (
+                    <th key={i} colSpan={m.weeks} scope="colgroup" className="max-w-0 whitespace-nowrap p-0 pb-1 pl-px text-left font-normal">
+                      {m.label}
+                    </th>
+                  ) : (
+                    <td key={i} colSpan={m.weeks} />
+                  ),
+                )}
               </tr>
+            </thead>
+            <tbody>
+              {WEEKDAYS.map((name, d) => (
+                <tr key={name}>
+                  <th scope="row" className="sticky left-0 z-10 bg-paper p-0 pr-1 text-left font-normal leading-none">
+                    <span className={d % 2 === 0 && d < 5 ? "" : "sr-only"}>{name.slice(0, 3)}</span>
+                  </th>
+                  {weeks.map((week, w) => {
+                    const day = week[d];
+                    if (!day) return <td key={w} className="p-0" />;
+                    return (
+                      <td
+                        key={w}
+                        data-day={day.day}
+                        tabIndex={day.day === stop ? 0 : -1}
+                        aria-label={describe(day)}
+                        onPointerEnter={() => setPicked(day)}
+                        onClick={() => setPicked(day)}
+                        onFocus={() => {
+                          setPicked(day);
+                          setStop(day.day);
+                        }}
+                        onBlur={() => setPicked(null)}
+                        onKeyDown={(e) => onKeyDown(e, w, d)}
+                        className="group p-[1.5px] outline-none"
+                      >
+                        <span
+                          className={`${SQUARE} ${SHADES[activityLevel(day.count)]} group-focus:outline-2 group-focus:outline-(--focus) group-hover:outline-2 group-hover:outline-foreground`}
+                        />
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm text-muted">
+          {/* Screen readers get this from the square itself. */}
+          <p aria-hidden="true" className={picked ? "font-medium text-foreground" : ""}>
+            {picked ? describe(picked) : "Point at or tap a day to see its answers."}
+          </p>
+          <p className="flex items-center gap-1" aria-hidden="true">
+            Less
+            {SHADES.map((shade) => (
+              <span key={shade} className={`${SQUARE} ${shade}`} />
             ))}
-          </tbody>
-        </table>
+            More
+          </p>
+        </div>
+        <p className="text-sm text-muted">Days are in UTC.</p>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 text-sm text-muted">
-        {/* Screen readers get this from the square itself. */}
-        <p aria-hidden="true" className={picked ? "font-medium text-foreground" : ""}>
-          {picked ? describe(picked) : "Point at or tap a day to see its answers."}
-        </p>
-        <p className="flex items-center gap-1" aria-hidden="true">
-          Less
-          {SHADES.map((shade) => (
-            <span key={shade} className={`${SQUARE} ${shade}`} />
-          ))}
-          More
-        </p>
-      </div>
-      <p className="text-sm text-muted">Days are in UTC.</p>
     </section>
   );
 }

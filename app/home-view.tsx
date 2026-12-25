@@ -8,10 +8,11 @@ import { monthLine, type Progress } from "@/lib/progress";
 import { useDrillList, type DrillListState } from "@/lib/use-drill-list";
 import { useProgress } from "@/lib/use-progress";
 import { splitWeeks, weekLabel } from "@/lib/weeks";
-import { Bits } from "./bits";
-import { ByteStream, DAILY_LINES, POISONED_LINES } from "./byte-stream";
-import { DrillCards, QUESTION } from "./drills/drill-cards";
+import { ByteStream } from "./byte-stream";
+import { DrillSteps, QUESTION } from "./drills/drill-rows";
 import { LoadingRings } from "./loading-rings";
+import { StudyBanner } from "./study/study-banner";
+import { TextField } from "./text-field";
 
 // Whether someone was signed in here last time: a yes or no, never who. The page is the same file
 // for everyone, so without it players would see the visitors' page until their session is read.
@@ -89,17 +90,25 @@ export function HomeView({ children }: { children: React.ReactNode }) {
   return <PlayerHome progress={state.progress} list={list} />;
 }
 
-export function Hero({ title, children }: { title: string; children: React.ReactNode }) {
+/** The first screen: words on the left, the agent and what it reads on the right. */
+export function Hero({ title, label, children }: { title: string; label?: string; children: React.ReactNode }) {
   return (
-    <section className="wrap grid items-end gap-x-[clamp(28px,6vw,90px)] gap-y-5 pt-[clamp(34px,5vw,64px)] min-[861px]:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
-      <h1 className="title">{title}</h1>
-      <div className="grid justify-items-start gap-4">{children}</div>
+    <section className="split">
+      <div className="split-text">
+        {label && <p className="cap">{label}</p>}
+        <h1 className="title">{title}</h1>
+        {children}
+        <StudyBanner />
+      </div>
+      <div className="split-art dk">
+        <ByteStream />
+      </div>
     </section>
   );
 }
 
 function PlayerHome({ progress, list }: { progress: Progress; list: DrillListState }) {
-  const { next, month, played, total } = progress;
+  const { next, month, played, solved, total } = progress;
   const drill = useNextDrill(next);
   if (drill === "loading" || list.status === "loading") return <LoadingRings label="Loading your drills" />;
 
@@ -107,11 +116,11 @@ function PlayerHome({ progress, list }: { progress: Progress; list: DrillListSta
   return (
     <>
       {next ? (
-        <Hero title={drill?.title ?? "Your next drill"}>
+        <Hero label={drill ? "Your next drill" : undefined} title={drill?.title ?? "Your next drill"}>
           {drill && (
             <>
-              <p>{sceneFor(drill).setup}</p>
-              <p className="cap">
+              <p className="max-w-[46ch] text-lg text-muted">{sceneFor(drill).setup}</p>
+              <p className="text-lg text-muted">
                 {QUESTION[drill.format]} Difficulty {drill.difficulty} of 5
               </p>
             </>
@@ -128,26 +137,25 @@ function PlayerHome({ progress, list }: { progress: Progress; list: DrillListSta
           </Link>
         </Hero>
       )}
-      <div className="mt-7">
-        <ByteStream lines={DAILY_LINES} poison={POISONED_LINES} size="big" />
-      </div>
-      <section className="wrap space-y-6 pb-16 pt-5" aria-labelledby="this-week">
-        <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-3">
-          <div>
-            <h2 id="this-week" className="heading">
-              {!latest || latest.isThisWeek || list.status !== "ready" ? "This week" : `Week of ${weekLabel(latest.start, list.now)}`}
+      <section className="field-box dk" aria-labelledby="this-week">
+        <TextField words={list.status === "ready" ? list.rows.map((d) => d.title) : undefined} text={`${solved}/${total}`} />
+        <div className="grid gap-9 px-(--side) py-[clamp(56px,7vw,90px)]">
+          <div className="space-y-3">
+            <h2 id="this-week" className="heading-lg">
+              {solved} of {total} solved.
+              <br />
+              {!latest || latest.isThisWeek || list.status !== "ready" ? "Here is this week." : `Here is the week of ${weekLabel(latest.start, list.now)}.`}
             </h2>
-            <p className="pt-1.5 text-muted">{monthLine(month)}</p>
+            <p className="text-lg text-muted">{monthLine(month)}</p>
           </div>
-          <Bits solved={month.solved} total={month.published} />
+          {latest && list.status === "ready" ? (
+            <DrillSteps rows={latest.rows} done={list.done} />
+          ) : (
+            <p className="text-muted">
+              {list.status === "error" ? "We couldn't load this week's drills. Reload the page to try again." : "New drills arrive on Mondays."}
+            </p>
+          )}
         </div>
-        {latest && list.status === "ready" ? (
-          <DrillCards rows={latest.rows} done={list.done} guest={false} />
-        ) : (
-          <p className="text-muted">
-            {list.status === "error" ? "We couldn't load this week's drills. Reload the page to try again." : "New drills arrive on Mondays."}
-          </p>
-        )}
       </section>
     </>
   );

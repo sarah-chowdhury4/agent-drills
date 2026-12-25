@@ -528,8 +528,9 @@ html[data-opening] #page {
   .face-look {
     transform: translate(calc(var(--look-x, 0) * 9px), calc(var(--look-y, 0) * 7px));
   }
+  /* All the way to the edge of the eye. Pupils rest low, so they have further to go up than down. */
   .face-pupil {
-    transform: translate(calc(var(--look-x, 0) * 3.5px), calc(var(--look-y, 0) * 4px));
+    transform: translate(calc(var(--look-x, 0) * 7.5px), calc(max(var(--look-y, 0), 0) * 4.5px + min(var(--look-y, 0), 0) * 22px));
     animation: pupil-gone 5s infinite;
   }
   .face-lid-top {
@@ -548,6 +549,9 @@ html[data-opening] #page {
   /* A poisoned line is running into the agent: crosses for eyes until it has passed. */
   .stream[data-hit] svg {
     animation: knock 0.5s ease-out;
+  }
+  .stream[data-hit] .face-look {
+    transform: none; /* knocked out: it stops looking at the pointer */
   }
   .stream[data-hit] .face-open {
     display: none;

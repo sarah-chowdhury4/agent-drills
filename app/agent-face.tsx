@@ -16,7 +16,7 @@ function OpenEye({ c }: { c: number }) {
     <>
       <g className="face-open">
         <path d={eye(c)} fill="var(--background)" />
-        <ellipse className="face-pupil" cx={c + 0.5} cy="159" rx="14.5" ry="27" fill="var(--foreground)" />
+        <ellipse className="face-pupil" cx={c + 0.5} cy="160" rx="13" ry="23.5" fill="var(--foreground)" />
         <rect className="face-lid-top" x={c - 24} y="106" width="48" height="0" fill="var(--foreground)" />
         <rect className="face-lid-bottom" x={c - 24} y="195" width="48" height="0" fill="var(--foreground)" />
         <Line className="face-shut" d={`M${c - 17} 158h34`} width={8} />

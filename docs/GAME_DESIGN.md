@@ -100,7 +100,7 @@ Points and badges aren't the game; the drill is. What makes it fun:
 - **Briefing and "Read more"** are new drill fields. The model writes the briefing and "why it works" in our own words, with no links (the safety rules keep model-written links out). "Read more" links come only from trusted data: the advisory's own URL (from ingest), the MITRE ATLAS technique page, the CWE page, and a hand-checked list of explainers per attack type in `data/`.
 - **Titles** follow the title rule in the decisions below.
 - **Solved out of live** (a ring, "3/6 solved") shows on the home, drills and profile pages, with a bar per difficulty on the profile. Live means approved and published; both numbers come from the database each time.
-- **Drills page** has two tabs, This Week and Past Drills (grouped by week). The news feed, "This week's biggest threats", has its own page at `/threats`.
+- **Drills page** has two tabs, This Week and Past Drills (grouped by week). The news feed has its own page at `/threats` with the same tabs, This Week and Past Threats.
 
 ## 6D check (Dec 16)
 

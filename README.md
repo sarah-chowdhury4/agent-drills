@@ -131,7 +131,7 @@ The workflow in `.github/workflows/weekly-drafts.yml` runs ingest and generate e
 
 ### Collect the daily news (optional)
 
-`npm run news` reads the security news sites and research blogs in [data/news-sources.json](data/news-sources.json), keeps articles about attacks on AI coding agents and their tools, and shows them on `/threats` as "This week's biggest threats" and at `/feed.xml` as an RSS feed. A keyword filter drops most articles; Claude on Bedrock checks the rest, writes a one-line summary in its own words, and groups articles about the same incident. Sources without a feed are read through [r.jina.ai](https://r.jina.ai). Only headlines, links, dates and the summaries are stored.
+`npm run news` reads the security news sites and research blogs in [data/news-sources.json](data/news-sources.json), keeps articles about attacks on AI coding agents and their tools, and shows them on `/threats` (This Week and Past Threats) and at `/feed.xml` as an RSS feed. A keyword filter drops most articles; Claude on Bedrock checks the rest, writes a one-line summary in its own words, and groups articles about the same incident. Sources without a feed are read through [r.jina.ai](https://r.jina.ai). Only headlines, links, dates and the summaries are stored.
 
 ```bash
 npm run news -- --dry-run      # fetch and filter only; prints the articles Claude would check

@@ -365,6 +365,24 @@ describe.skipIf(!url)("row level security (local stack)", () => {
     expect((await anon.rpc("my_progress")).error).not.toBeNull();
   });
 
+  it("progress: a year of answers per UTC day, first day to today, the player's own only", async () => {
+    const { client: fresh, id } = await signedIn("activity");
+    const midnight = new Date().setUTCHours(0, 0, 0, 0);
+    const at = (daysAgo: number, ms = 0) => new Date(midnight - daysAgo * 86_400_000 + ms).toISOString();
+    const DAY = 86_400_000;
+    const times = [at(0), at(0), at(1, DAY - 1), at(45, 3_600_000), at(200), at(200, DAY - 1), at(370), at(371, DAY - 1)];
+    const rows = times.map((created_at) => ({ user_id: id, drill_id: ids.approved, correct: false, time_ms: 1, created_at }));
+    expect((await service.from("attempts").insert(rows)).error).toBeNull();
+    const res = await fresh.rpc("my_progress");
+    expect(res.error).toBeNull();
+    // The last one is a moment too old; ids.approved isn't live (never published) and still counts.
+    expect((res.data as { days: unknown }).days).toEqual(
+      [[370, 1], [200, 2], [45, 1], [1, 1], [0, 2]].map(([ago, count]) => ({ day: at(ago).slice(0, 10), count })),
+    );
+    const theirs = await otherPlayer.rpc("my_progress");
+    expect((theirs.data as { days: { day: string }[] }).days.map((d) => d.day)).not.toContain(at(200).slice(0, 10));
+  });
+
   it("a player can't write attempts directly, so a score can't be faked", async () => {
     const insert = await player.from("attempts").insert({ drill_id: ids.hero, correct: true, time_ms: 1 });
     expect(insert.error).not.toBeNull();

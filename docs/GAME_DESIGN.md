@@ -67,7 +67,7 @@ Play: the desktop shows the setup and an app with a notification → the player 
 **Progression loop (weeks):**
 
 - **Weekly drop:** "This week's biggest threats", fresh drills every Monday from the weekly job.
-- **Visible progress:** the monthly line ("This month: 9 of 12 threats solved"), solved counts by difficulty (LeetCode style), an activity grid, and mastery per attack type (from the ATLAS tags) with "your weakest area" suggesting the next drill.
+- **Visible progress:** the monthly line ("This month: 9 of 12 threats solved"), solved counts by difficulty (LeetCode style), a year of activity (one square per day, with a plain streak number, no reminders and no penalty for a missed day), and mastery per attack type (from the ATLAS tags) with "your weakest area" suggesting the next drill.
 - **Pre/post test:** the start and end of a learner's journey, showing their improvement.
 
 **Onboarding (first visit):** play one drill as a guest → see the debrief → "Sign in to save your progress and see your blind spots" → pick your role ("I work in security" / "I build software" / "I'm new to coding agents") and your tools → the pre-test (needed for the study anyway) sets the starting difficulty, so experts skip the easy drills. No one is shown a beginner label.

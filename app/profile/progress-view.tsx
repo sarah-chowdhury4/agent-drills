@@ -2,11 +2,12 @@
 
 import Link from "next/link";
 import { ATTACKS } from "@/lib/attacks.mjs";
-import { activityGrid, monthLine } from "@/lib/progress";
+import { monthLine } from "@/lib/progress";
 import { useProgress } from "@/lib/use-progress";
 import { SolvedCount } from "../solved-count";
+import { ActivityHeatmap } from "./activity-heatmap";
 
-/** Your progress: the monthly line, drills solved out of drills live, an activity grid and mastery by attack type. */
+/** Your progress: the monthly line, drills solved out of drills live, a year of activity and mastery by attack type. */
 export function ProgressView() {
   const load = useProgress();
 
@@ -32,9 +33,7 @@ export function ProgressView() {
     );
   }
   const { progress: p, today } = load;
-  const weeks = activityGrid(p.days, today);
   const byAttack = new Map(p.by_attack.map((a) => [a.attack, a]));
-  const total = p.days.reduce((n, d) => n + d.count, 0);
 
   return (
     <div className="space-y-8">
@@ -48,9 +47,9 @@ export function ProgressView() {
 
       <SolvedCount progress={p} full />
 
-      {p.played === 0 ? (
-        <p>You haven&apos;t played a drill yet. Your activity and the attacks you spot will show up here.</p>
-      ) : (
+      <ActivityHeatmap days={p.days} today={today} isNew={p.played === 0 && p.days.length === 0} />
+
+      {p.played > 0 && (
         <dl className="grid grid-cols-2 gap-3 text-center">
           {[
             ["Drills played", p.played],
@@ -63,31 +62,6 @@ export function ProgressView() {
           ))}
         </dl>
       )}
-
-      <section className="space-y-2" aria-labelledby="activity">
-        <h2 id="activity" className="font-semibold">Activity, last {weeks.length} weeks</h2>
-        <div className="flex gap-1" role="img" aria-label={`${total} answers in the last ${weeks.length} weeks`}>
-          {weeks.map((week, w) => (
-            <div key={w} className="flex flex-col gap-1">
-              {week.map((d, i) => (
-                <span
-                  key={i}
-                  title={d ? `${d.day}: ${d.count} answer${d.count === 1 ? "" : "s"}` : undefined}
-                  className={`h-3 w-3 rounded-sm ${
-                    !d
-                      ? "bg-transparent"
-                      : d.count === 0
-                        ? "bg-zinc-200 dark:bg-zinc-800"
-                        : d.count < 3
-                          ? "bg-emerald-300 dark:bg-emerald-800"
-                          : "bg-emerald-600 dark:bg-emerald-500"
-                  }`}
-                />
-              ))}
-            </div>
-          ))}
-        </div>
-      </section>
 
       <section className="space-y-3" aria-labelledby="mastery">
         <h2 id="mastery" className="font-semibold">Attacks you can spot</h2>

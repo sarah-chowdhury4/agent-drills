@@ -39,7 +39,7 @@ export function ToolPicker() {
   }, [session.status]);
 
   if (session.status === "loading" || (session.status === "signed-in" && load.status === "loading")) {
-    return <p className="text-zinc-500">Loading tools…</p>;
+    return <p className="text-zinc-500 dark:text-zinc-400">Loading tools…</p>;
   }
   if (session.status === "signed-out") {
     return (
@@ -82,7 +82,7 @@ export function ToolPicker() {
         if (r.error) throw r.error;
       }
       if (add.length) {
-        const r = await db.from("user_tools").insert(add.map((tool_id) => ({ tool_id })));
+        const r = await db.from("user_tools").upsert(add.map((tool_id) => ({ tool_id })), { onConflict: "user_id,tool_id", ignoreDuplicates: true }) // another tab may have saved it already;
         if (r.error) throw r.error;
       }
       setLoad({ ...load, saved: new Set(picked) });

@@ -190,7 +190,7 @@ export default function SignInPage() {
             <label className="flex flex-col gap-1 text-sm">
               New password
               <input name="password" type="password" autoComplete="new-password" minLength={10} required className={INPUT} />
-              <span className="text-xs text-zinc-500">At least 10 characters.</span>
+              <span className="text-xs text-zinc-500 dark:text-zinc-400">At least 10 characters.</span>
             </label>
           )}
           {alert}
@@ -246,7 +246,7 @@ export default function SignInPage() {
             required
             className={INPUT}
           />
-          {isSignUp && <span className="text-xs text-zinc-500">At least 10 characters.</span>}
+          {isSignUp && <span className="text-xs text-zinc-500 dark:text-zinc-400">At least 10 characters.</span>}
         </label>}
         {alert}
         <button

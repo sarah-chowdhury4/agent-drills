@@ -49,7 +49,7 @@ export function ReadMore({ drillId, attack, signedIn, behindButton = false }: { 
       <a href={l.url} target="_blank" rel="noopener noreferrer" onClick={() => opened(l.url)} className="link">
         {l.title}
       </a>{" "}
-      <span className="text-zinc-500">({l.publisher})</span>
+      <span className="text-zinc-500 dark:text-zinc-400">({l.publisher})</span>
     </li>
   );
 

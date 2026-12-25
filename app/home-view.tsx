@@ -37,7 +37,7 @@ export function HomeView({ children }: { children: React.ReactNode }) {
   }, [state.status]);
 
   if (state.status === "signed-out" || (state.status !== "ready" && !wasSignedIn)) return children;
-  if (state.status === "loading") return <p className="text-zinc-500">Loading your drills…</p>;
+  if (state.status === "loading") return <p className="text-zinc-500 dark:text-zinc-400">Loading your drills…</p>;
 
   const progress = state.status === "ready" ? state.progress : null;
   const next = progress?.next;

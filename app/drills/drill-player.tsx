@@ -44,7 +44,7 @@ export function DrillPlayer(props: Props) {
     // Reload when someone signs in or out: what they may see changes.
   }, [key, session.status]);
 
-  if (load.status === "loading") return <p className="text-zinc-500">Loading the drill…</p>;
+  if (load.status === "loading") return <p className="text-zinc-500 dark:text-zinc-400">Loading the drill…</p>;
   if (load.status === "error") {
     return (
       <p role="alert" className="text-rose-700 dark:text-rose-400">

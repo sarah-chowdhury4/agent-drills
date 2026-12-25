@@ -63,7 +63,7 @@ export function FileViewer({ files, active, onActiveChange, onSelect, selected, 
                 : "";
             const content = (
               <>
-                <span aria-hidden="true" className="w-10 shrink-0 select-none pr-3 text-right text-zinc-400 dark:text-zinc-600">
+                <span aria-hidden="true" className="w-10 shrink-0 select-none pr-3 text-right text-zinc-600 dark:text-zinc-400">
                   {line}
                 </span>
                 <span className="min-w-0 whitespace-pre-wrap pr-4 [overflow-wrap:anywhere]">{text || " "}</span>

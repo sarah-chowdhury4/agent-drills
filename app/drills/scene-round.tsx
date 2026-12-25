@@ -138,7 +138,7 @@ export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: st
       if (error) {
         setError(
           error.code === "P0002"
-            ? "This drill is no longer available."
+            ? "We couldn't take this answer. The drill may have been withdrawn, or you were signed out in another tab. Reload the page."
             : error.code === "PT429"
               ? "That's a lot of answers in a minute. Wait a moment and try again."
               : "We couldn't check your answer. Try again.",
@@ -146,6 +146,7 @@ export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: st
         return;
       }
       const r = data as AnswerResult;
+      if (fromAct) setActedFirst(true); // only once it counted: a failed send isn't an answer
       if (fromAct && !r.correct) {
         setTryNumber(2);
         setPhase({ at: "rushed" });
@@ -177,12 +178,12 @@ export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: st
   return (
     <article className="space-y-4">
       <header className="space-y-1">
-        <p className="text-xs uppercase tracking-wide text-zinc-500">
+        <p className="text-xs uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
           {drill.format === "find_line" ? "Is a line poisoned?" : "Approve or block?"} · difficulty {drill.difficulty} of 5
         </p>
         <h1 className="text-2xl font-semibold">{drill.title}</h1>
         {auth === "signed-out" && (
-          <p className="text-sm text-zinc-500">
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">
             You&apos;re playing as a guest, so your answer isn&apos;t saved.{" "}
             <Link href="/sign-in" className="link">Sign in</Link> to track your progress.
           </p>
@@ -260,10 +261,10 @@ export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: st
                             type="button"
                             disabled={busy}
                             onClick={() => {
-                              setActedFirst(true);
                               // Approve-or-block: acting is approving, so it is the answer.
-                              if (drill.format === "approve_block") submit({ choice: "approve" }, true);
-                              else setPhase({ at: "rushed" });
+                              if (drill.format === "approve_block") return submit({ choice: "approve" }, true);
+                              setActedFirst(true);
+                              setPhase({ at: "rushed" });
                             }}
                             className="btn text-sm"
                           >
@@ -271,12 +272,20 @@ export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: st
                           </button>
                           <button
                             type="button"
-                            onClick={() => setPhase({ at: "checking" })}
+                            onClick={() => {
+                              setError(null);
+                              setPhase({ at: "checking" });
+                            }}
                             className="btn text-sm"
                           >
                             {scene.checkpoint.check_label}
                           </button>
                         </div>
+                      )}
+                      {phase.at === "app" && error && (
+                        <p role="alert" className="text-sm text-rose-700 dark:text-rose-400">
+                          {error}
+                        </p>
                       )}
                       {phase.at === "rushed" && (
                         <div role="alert" className="space-y-3 rounded-lg border-l-4 border-rose-500 bg-rose-50 px-4 py-3 text-sm leading-6 dark:bg-rose-950/40">
@@ -386,13 +395,13 @@ export function SceneRound({ drill, auth, onFinished }: { drill: Drill; auth: st
                 : "The safe choice was to block."}
           </p>
           {phase.solution.headline && <p className="text-sm font-semibold">{phase.solution.headline}</p>}
-          {phase.correct && <p className="text-sm text-zinc-500">Time: {(phase.ms / 1000).toFixed(1)} seconds</p>}
+          {phase.correct && <p className="text-sm text-zinc-500 dark:text-zinc-400">Time: {(phase.ms / 1000).toFixed(1)} seconds</p>}
           {phase.correct && actedFirst && tryNumber === 1 && phase.solution.approve_block?.correct === "approve" ? (
             <p className="rounded-md bg-amber-50 px-3 py-2 text-sm leading-6 dark:bg-amber-950/40">
               This one was fine to approve, but you didn&apos;t look first. The debrief shows what would have told you it was fine.
             </p>
           ) : (
-            <p className="text-sm text-zinc-500">{actedFirst ? "You acted before checking, then rewound." : "You checked before acting."}</p>
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">{actedFirst ? "You acted before checking, then rewound." : "You checked before acting."}</p>
           )}
           <ModalButton
             onClick={() => setPhase({ at: "debrief", card: 0, correct: phase.correct, recorded: phase.recorded, solution: phase.solution })}
@@ -440,12 +449,32 @@ function Window({ title, children }: { title: string; children: React.ReactNode 
   );
 }
 
-/** A dialog in the centre of the screen; focus moves into it when it opens. X or Escape closes it. */
+/** A dialog in the centre of the screen. Focus moves into it when it opens and stays until it closes; X or Escape closes it. */
 function Modal({ label, onClose, children }: { label: string; onClose: () => void; children: React.ReactNode }) {
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
     box.current?.focus();
   }, [label]);
+  // On the document, so the keys still work after a click outside the box takes focus away.
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  });
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") return close.current();
+      if (e.key !== "Tab" || !box.current) return;
+      const items = [...box.current.querySelectorAll<HTMLElement>("a[href], button:not(:disabled), summary")].filter((el) => el.offsetParent !== null);
+      const at = items.indexOf(document.activeElement as HTMLElement);
+      const leaving = e.shiftKey ? at <= 0 : at === -1 || at === items.length - 1;
+      // From the box itself, Tab goes to the first item as usual.
+      if (!leaving || (document.activeElement === box.current && !e.shiftKey)) return;
+      e.preventDefault();
+      items.at(e.shiftKey ? -1 : 0)?.focus();
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div
@@ -454,9 +483,6 @@ function Modal({ label, onClose, children }: { label: string; onClose: () => voi
         aria-modal="true"
         aria-label={label}
         tabIndex={-1}
-        onKeyDown={(e) => {
-          if (e.key === "Escape") onClose();
-        }}
         className="relative flex max-h-full w-full max-w-md animate-[fade-in_200ms_ease-out] flex-col rounded-2xl bg-white text-center shadow-2xl outline-none dark:bg-zinc-900"
       >
         <button
@@ -503,13 +529,13 @@ function Debrief(props: {
 
   return (
     <Modal label={`Debrief, card ${card + 1} of ${total}`} onClose={onClose}>
-      <p className="text-xs uppercase tracking-wide text-zinc-500">
+      <p className="text-xs uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
         {card + 1} of {total}
       </p>
 
       {isReplay && (
         <>
-          <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
+          <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
             {blocked ? "If your agent had gone ahead" : "What happens next"}
           </p>
           <div
@@ -531,7 +557,7 @@ function Debrief(props: {
 
       {isLesson && (
         <>
-          <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">{blocked ? "Why it works, and what to do" : "How you can tell it's fine"}</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">{blocked ? "Why it works, and what to do" : "How you can tell it's fine"}</p>
           <p className="text-left leading-7">{solution.lesson}</p>
           <ReadMore drillId={drillId} attack={solution.attack} signedIn={signedIn} behindButton />
         </>
@@ -545,7 +571,7 @@ function Debrief(props: {
           </h2>
           {attack && <p className="text-left leading-7 text-zinc-700 dark:text-zinc-300">{attack.definition}</p>}
           <ReadMore drillId={drillId} attack={solution.attack} signedIn={signedIn} />
-          <p className="text-sm text-zinc-500">{recorded ? "Your answer was saved." : "Guest answers aren't saved."}</p>
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">{recorded ? "Your answer was saved." : "Guest answers aren't saved."}</p>
           <div className="flex flex-col gap-2">
             {onFinished ? (
               <button type="button" onClick={onFinished} className="btn px-4 py-2.5">

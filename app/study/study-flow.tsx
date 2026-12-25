@@ -135,7 +135,7 @@ export function StudyFlow() {
   }
 
   if (session.status === "loading" || (session.status === "signed-out" && !status && load.status !== "error") || (session.status === "signed-in" && load.status === "loading")) {
-    return <p className="text-zinc-500">Loading the study…</p>;
+    return <p className="text-zinc-500 dark:text-zinc-400">Loading the study…</p>;
   }
   if (session.status === "error" || load.status === "error") {
     return (
@@ -186,7 +186,7 @@ export function StudyFlow() {
       )}
       {step.at === "drill" && (
         <div className="space-y-3">
-          <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">
+          <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">
             Drill {step.number} of {step.total}. This time you get feedback, a hint and a second try.
           </p>
           <DrillPlayer key={step.slug} slug={step.slug} onFinished={() => void refresh()} />

@@ -79,7 +79,7 @@ export function DeleteAccount({ userId, email }: { userId: string; email: string
           Delete account…
         </button>
       ) : inStudy === null ? (
-        error ? <p role="alert" className="text-sm text-red-800 dark:text-red-300">{error}</p> : <p className="text-sm text-zinc-500">Loading…</p>
+        error ? <p role="alert" className="text-sm text-red-800 dark:text-red-300">{error}</p> : <p className="text-sm text-zinc-500 dark:text-zinc-400">Loading…</p>
       ) : (
         <form onSubmit={onSubmit} className="flex max-w-sm flex-col gap-4 rounded-md border border-red-300 p-4 dark:border-red-900">
           <p className="text-sm">

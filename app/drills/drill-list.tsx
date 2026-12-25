@@ -58,7 +58,7 @@ export function DrillList() {
     };
   }, [session]);
 
-  if (load.status === "loading") return <p className="text-zinc-500">Loading drills…</p>;
+  if (load.status === "loading") return <p className="text-zinc-500 dark:text-zinc-400">Loading drills…</p>;
   if (load.status === "error") {
     return (
       <p role="alert" className="text-rose-700 dark:text-rose-400">
@@ -83,11 +83,11 @@ export function DrillList() {
                 <span>
                   <span className="link-nav font-medium">{d.title}</span>
                   {d.is_hero && <span className="ml-2 rounded bg-zinc-200 px-1.5 py-0.5 text-xs dark:bg-zinc-800">sample</span>}
-                  <span className="block text-xs text-zinc-500">
+                  <span className="block text-xs text-zinc-500 dark:text-zinc-400">
                     {d.format === "find_line" ? "Is a line poisoned?" : "Approve or block?"} · difficulty {d.difficulty} of 5
                   </span>
                 </span>
-                <span className="text-sm text-zinc-500">
+                <span className="text-sm text-zinc-500 dark:text-zinc-400">
                   {result === undefined ? "Not played" : result ? "Solved" : "Tried"}
                 </span>
               </Link>
@@ -165,7 +165,7 @@ function ByTools({ rows, picked, renderList }: { rows: Row[]; picked: Set<string
           <h2 id="for-you" className="font-semibold">For your tools</h2>
           <Link href="/tools" className="link text-sm">Change your tools</Link>
         </div>
-        {forYou.length ? renderList(forYou) : <p className="text-sm text-zinc-500">None of these drills are about your tools.</p>}
+        {forYou.length ? renderList(forYou) : <p className="text-sm text-zinc-500 dark:text-zinc-400">None of these drills are about your tools.</p>}
       </section>
       {others.length > 0 && (
         <section className="space-y-2" aria-labelledby="other-drills">

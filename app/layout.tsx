@@ -50,7 +50,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           </nav>
         </header>
         {children}
-        <footer className="flex flex-wrap gap-4 border-t border-zinc-200 px-4 py-4 text-xs text-zinc-500 sm:px-6 dark:border-zinc-800">
+        <footer className="flex flex-wrap gap-4 border-t border-zinc-200 px-4 py-4 text-xs text-zinc-500 dark:text-zinc-400 sm:px-6 dark:border-zinc-800">
           <span>All data in the drills is made up.</span>
           <Link href="/privacy" className="link">
             Privacy

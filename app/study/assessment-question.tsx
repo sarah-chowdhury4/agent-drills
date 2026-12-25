@@ -30,7 +30,7 @@ export function AssessmentQuestion(props: {
 
   return (
     <section className="space-y-4" aria-labelledby="question-title">
-      <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500">{label}</p>
+      <p className="text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">{label}</p>
       <h2 id="question-title" className="text-xl font-semibold">{item.title}</h2>
       <p className="leading-7 text-zinc-700 dark:text-zinc-300">{item.scenario.context}</p>
       <FileViewer

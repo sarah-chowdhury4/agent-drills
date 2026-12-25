@@ -15,7 +15,7 @@ export default function AccountPage() {
   const [error, setError] = useState<string | null>(null);
 
   if (session.status === "loading") {
-    return <main className="mx-auto w-full max-w-lg px-6 py-16 text-sm text-zinc-500">Loading your account…</main>;
+    return <main className="mx-auto w-full max-w-lg px-6 py-16 text-sm text-zinc-500 dark:text-zinc-400">Loading your account…</main>;
   }
   if (session.status === "error") {
     return <main className="mx-auto w-full max-w-lg px-6 py-16 text-sm text-red-700">{session.message}</main>;
@@ -53,9 +53,9 @@ export default function AccountPage() {
     <main className="mx-auto flex w-full max-w-lg flex-col gap-8 px-6 py-16">
       <h1 className="text-2xl font-semibold">Account settings</h1>
       <dl className="grid grid-cols-[8rem_1fr] gap-x-4 gap-y-3 text-sm">
-        <dt className="text-zinc-500">Email</dt>
+        <dt className="text-zinc-500 dark:text-zinc-400">Email</dt>
         <dd className="break-all">{session.email}</dd>
-        <dt className="text-zinc-500">Email status</dt>
+        <dt className="text-zinc-500 dark:text-zinc-400">Email status</dt>
         <dd>
           {session.emailVerified ? (
             <span className="text-green-800 dark:text-green-300">Verified</span>
@@ -63,7 +63,7 @@ export default function AccountPage() {
             <span className="text-amber-800 dark:text-amber-300">Not verified yet</span>
           )}
         </dd>
-        <dt className="text-zinc-500">Role</dt>
+        <dt className="text-zinc-500 dark:text-zinc-400">Role</dt>
         <dd>{session.role === "editor" ? "Editor" : "Player"}</dd>
       </dl>
 

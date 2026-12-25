@@ -36,6 +36,18 @@ body {
   }
 }
 
+/* People who ask their system for less motion get none of the pulsing, fading or sliding. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* One colour means "you can click this" (indigo). Black, grey, green, amber and red never do.
    Buttons that are answers to a drill or a study question all use .btn, so neither looks like the
    right one: never give one answer a different style from the other. */

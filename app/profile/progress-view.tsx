@@ -12,7 +12,7 @@ export function ProgressView() {
   const load = useProgress();
 
   if (load.status === "loading") {
-    return <p className="text-zinc-500">Loading your progress…</p>;
+    return <p className="text-zinc-500 dark:text-zinc-400">Loading your progress…</p>;
   }
   if (load.status === "signed-out") {
     return (
@@ -57,7 +57,7 @@ export function ProgressView() {
           ].map(([label, n]) => (
             <div key={label} className="rounded-lg border border-zinc-300 p-3 dark:border-zinc-700">
               <dd className="text-2xl font-semibold">{n}</dd>
-              <dt className="text-xs text-zinc-500">{label}</dt>
+              <dt className="text-xs text-zinc-500 dark:text-zinc-400">{label}</dt>
             </div>
           ))}
         </dl>
@@ -73,7 +73,7 @@ export function ProgressView() {
               <li key={id} className="space-y-1">
                 <div className="flex justify-between gap-3 text-sm">
                   <span className="font-medium">{a.name.charAt(0).toUpperCase() + a.name.slice(1)}</span>
-                  <span className="text-zinc-500">{s ? `${s.solved} of ${s.played} solved` : "Not practised yet"}</span>
+                  <span className="text-zinc-500 dark:text-zinc-400">{s ? `${s.solved} of ${s.played} solved` : "Not practised yet"}</span>
                 </div>
                 <div className="h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800" aria-hidden="true">
                   <div className="h-full rounded-full bg-emerald-600 dark:bg-emerald-500" style={{ width: `${Math.round(share * 100)}%` }} />

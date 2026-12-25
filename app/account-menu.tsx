@@ -11,7 +11,7 @@ export function AccountMenu() {
   const session = useSession();
 
   if (session.status === "loading") {
-    return <span className="text-sm text-zinc-500">Checking sign-in…</span>;
+    return <span className="text-sm text-zinc-500 dark:text-zinc-400">Checking sign-in…</span>;
   }
   if (session.status === "signed-in") {
     return (
@@ -42,7 +42,22 @@ function ProfileMenu({ email, isEditor }: { email: string; isEditor: boolean }) 
   const open = openOn === pathname;
   const box = useRef<HTMLDivElement>(null);
   const icon = useRef<HTMLButtonElement>(null);
-  const close = () => setOpenOn(null);
+  const [signOutFailed, setSignOutFailed] = useState(false);
+  const close = () => {
+    setOpenOn(null);
+    setSignOutFailed(false);
+  };
+
+  async function signOut() {
+    setSignOutFailed(false);
+    const failed = await backend()
+      .auth.signOut()
+      .then((r) => Boolean(r?.error), () => true);
+    if (failed) return setSignOutFailed(true); // still signed in: say so rather than look signed out
+    close();
+    announceAuthChange();
+    router.push("/");
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -105,15 +120,15 @@ function ProfileMenu({ email, isEditor }: { email: string; isEditor: boolean }) 
           <button
             type="button"
             className={ITEM}
-            onClick={async () => {
-              close();
-              await backend().auth.signOut();
-              announceAuthChange();
-              router.push("/");
-            }}
+            onClick={signOut}
           >
             Sign out
           </button>
+          {signOutFailed && (
+            <p role="alert" className="px-4 py-2 text-xs text-rose-700 dark:text-rose-400">
+              We couldn&apos;t sign you out. Check your connection and try again.
+            </p>
+          )}
         </div>
       )}
     </div>

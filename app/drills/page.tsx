@@ -14,7 +14,7 @@ export default function DrillsPage() {
         <MyProgress />
       </div>
       {/* The list reads the chosen tab from the address, which only the browser knows. */}
-      <Suspense fallback={<p className="text-zinc-500">Loading drills…</p>}>
+      <Suspense fallback={<p className="text-zinc-500 dark:text-zinc-400">Loading drills…</p>}>
         <DrillList />
       </Suspense>
     </main>

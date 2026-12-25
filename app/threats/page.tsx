@@ -20,7 +20,7 @@ export default function ThreatsPage() {
         Attacks on AI coding agents and the tools they use, collected every day from security news sites and research blogs.
       </p>
       {/* The feed reads the chosen tab from the address, which only the browser knows. */}
-      <Suspense fallback={<p className="text-zinc-500">Loading threats…</p>}>
+      <Suspense fallback={<p className="text-zinc-500 dark:text-zinc-400">Loading threats…</p>}>
         <ThreatFeed />
       </Suspense>
     </main>

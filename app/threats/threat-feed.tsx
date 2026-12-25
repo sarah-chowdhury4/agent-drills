@@ -45,7 +45,7 @@ export function ThreatFeed() {
     };
   }, []);
 
-  if (load.status === "loading") return <p className="text-zinc-500">Loading threats…</p>;
+  if (load.status === "loading") return <p className="text-zinc-500 dark:text-zinc-400">Loading threats…</p>;
   if (load.status === "error") {
     return (
       <p role="alert" className="text-rose-700 dark:text-rose-400">
@@ -100,7 +100,7 @@ function Story({ story, practice, now, heading: Heading }: { story: NewsStory; p
   const attack = story.attack ? ATTACKS[story.attack as keyof typeof ATTACKS] : undefined;
   return (
     <li className="rounded-lg border border-zinc-300 p-4 dark:border-zinc-700">
-      <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-zinc-500">
+      <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-zinc-500 dark:text-zinc-400">
         {attack && <span className="rounded-full bg-zinc-100 px-2 py-0.5 font-medium text-zinc-700 dark:bg-zinc-800 dark:text-zinc-300">{attack.name}</span>}
         <span>{ago(story.latest, now)}</span>
         {story.reports.length > 1 && <span>· covered by {story.reports.length} sources</span>}
@@ -111,7 +111,7 @@ function Story({ story, practice, now, heading: Heading }: { story: NewsStory; p
         </a>
       </Heading>
       {story.summary && <p className="mt-1 text-sm leading-6 text-zinc-700 dark:text-zinc-300">{story.summary}</p>}
-      <p className="mt-2 text-xs text-zinc-500">
+      <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-400">
         Reported by{" "}
         {story.reports.map((r, i) => (
           <span key={r.id}>

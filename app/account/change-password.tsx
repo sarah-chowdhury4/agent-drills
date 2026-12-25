@@ -41,7 +41,7 @@ export function ChangePassword() {
         <label className="flex flex-col gap-1 text-sm">
           New password
           <input name="new" type="password" autoComplete="new-password" minLength={10} required className={INPUT} />
-          <span className="text-xs text-zinc-500">At least 10 characters.</span>
+          <span className="text-xs text-zinc-500 dark:text-zinc-400">At least 10 characters.</span>
         </label>
         {message && (
           <p role={message.ok ? "status" : "alert"} className={`text-sm ${message.ok ? "text-green-800 dark:text-green-300" : "text-red-800 dark:text-red-300"}`}>

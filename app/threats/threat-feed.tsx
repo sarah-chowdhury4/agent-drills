@@ -1,16 +1,23 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { ATTACKS } from "@/lib/attacks.mjs";
 import { backend } from "@/lib/backend";
 import { NEWS_COLUMNS, ago, groupNews, type NewsItem, type NewsStory } from "@/lib/news";
+import { splitWeeks, weekLabel } from "@/lib/weeks";
+import { WeekTabs } from "../week-tabs";
 
 type Practice = { slug: string; title: string };
 type Load = { status: "loading" } | { status: "ready"; stories: NewsStory[]; drills: Map<string, Practice>; now: Date } | { status: "error" };
 
-/** The stories on /threats: incidents from the daily news job, grouped across sources. */
+/**
+ * The stories on /threats: articles from the daily news job, grouped by incident, in two tabs: this
+ * week's, and every older one by week. A story is in the week of its latest report.
+ */
 export function ThreatFeed() {
+  const showPast = useSearchParams().get("show") === "past";
   const [load, setLoad] = useState<Load>({ status: "loading" });
 
   useEffect(() => {
@@ -18,27 +25,16 @@ export function ThreatFeed() {
     (async () => {
       try {
         const now = new Date();
-        const since = new Date(now.getTime() - 14 * 24 * 3600 * 1000).toISOString();
-        // Relevant articles are the ones with a summary (editors can also read the others).
-        const res = await backend()
-          .from("news_items")
-          .select(NEWS_COLUMNS)
-          .not("summary", "is", null)
-          .gte("sort_at", since)
-          .order("sort_at", { ascending: false })
-          .limit(300);
-        if (res.error) throw res.error;
-        const stories = groupNews(res.data as NewsItem[], { now });
-        // Drills drafted from these stories that this visitor may play (RLS: approved ones).
-        const drills = new Map<string, Practice>();
-        if (stories.length) {
-          const d = await backend()
-            .from("drills")
-            .select("slug, title, news_topic")
-            .in("news_topic", stories.map((st) => st.key))
-            .not("published_at", "is", null);
-          for (const row of (d.data ?? []) as (Practice & { news_topic: string })[]) drills.set(row.news_topic, row);
-        }
+        const [news, played] = await Promise.all([
+          // Relevant articles are the ones with a summary (editors can also read the others). About
+          // ten a week; if they ever pass the limit, the oldest are left out.
+          backend().from("news_items").select(NEWS_COLUMNS).not("summary", "is", null).order("sort_at", { ascending: false }).limit(1000),
+          // Drills drafted from a story that this visitor may play (RLS: approved ones).
+          backend().from("drills").select("slug, title, news_topic").not("news_topic", "is", null).not("published_at", "is", null),
+        ]);
+        if (news.error) throw news.error;
+        const stories = groupNews(news.data as NewsItem[], { now, days: Infinity, limit: Infinity });
+        const drills = new Map(((played.data ?? []) as (Practice & { news_topic: string })[]).map((d) => [d.news_topic, d]));
         if (!cancelled) setLoad({ status: "ready", stories, drills, now });
       } catch {
         if (!cancelled) setLoad({ status: "error" });
@@ -49,26 +45,58 @@ export function ThreatFeed() {
     };
   }, []);
 
-  if (load.status === "loading") return <p className="text-zinc-500">Loading this week&apos;s threats…</p>;
+  if (load.status === "loading") return <p className="text-zinc-500">Loading threats…</p>;
   if (load.status === "error") {
     return (
       <p role="alert" className="text-rose-700 dark:text-rose-400">
-        We couldn&apos;t load this week&apos;s threats. Check your connection and reload the page.
+        We couldn&apos;t load the threats. Check your connection and reload the page.
       </p>
     );
   }
-  if (load.stories.length === 0) return <p className="text-zinc-600 dark:text-zinc-400">No new threats reported in the last 7 days.</p>;
 
-  return (
+  const { stories, drills, now } = load;
+  const { latest, past } = splitWeeks(stories, now, (s) => s.latest);
+  const list = (rows: NewsStory[], heading: "h2" | "h3") => (
     <ol className="space-y-3">
-      {load.stories.map((story) => (
-        <Story key={story.key} story={story} practice={load.drills.get(story.key)} now={load.now} />
+      {rows.map((story) => (
+        <Story key={story.key} story={story} practice={drills.get(story.key)} now={now} heading={heading} />
       ))}
     </ol>
   );
+  return (
+    <div className="space-y-6">
+      <WeekTabs path="/threats" label="Which threats" past="Past Threats" showPast={showPast} />
+      {showPast ? (
+        past.length === 0 ? (
+          <p className="text-zinc-600 dark:text-zinc-400">No past threats yet. The latest ones move here when newer ones are reported.</p>
+        ) : (
+          past.map((w) => {
+            const id = `week-${w.start.toISOString().slice(0, 10)}`;
+            return (
+              <section key={id} className="space-y-2" aria-labelledby={id}>
+                <h2 id={id} className="font-semibold">Week of {weekLabel(w.start, now)}</h2>
+                {list(w.rows, "h3")}
+              </section>
+            );
+          })
+        )
+      ) : latest === null ? (
+        <p className="text-zinc-600 dark:text-zinc-400">No threats collected yet. New ones are added every day.</p>
+      ) : (
+        <>
+          {!latest.isThisWeek && (
+            <p className="text-zinc-600 dark:text-zinc-400">
+              Nothing new reported yet this week. Here are the latest threats, from the week of {weekLabel(latest.start, now)}.
+            </p>
+          )}
+          {list(latest.rows, "h2")}
+        </>
+      )}
+    </div>
+  );
 }
 
-function Story({ story, practice, now }: { story: NewsStory; practice?: Practice; now: Date }) {
+function Story({ story, practice, now, heading: Heading }: { story: NewsStory; practice?: Practice; now: Date; heading: "h2" | "h3" }) {
   const attack = story.attack ? ATTACKS[story.attack as keyof typeof ATTACKS] : undefined;
   return (
     <li className="rounded-lg border border-zinc-300 p-4 dark:border-zinc-700">
@@ -77,11 +105,11 @@ function Story({ story, practice, now }: { story: NewsStory; practice?: Practice
         <span>{ago(story.latest, now)}</span>
         {story.reports.length > 1 && <span>· covered by {story.reports.length} sources</span>}
       </div>
-      <h2 className="font-medium leading-6">
+      <Heading className="font-medium leading-6">
         <a href={story.reports[0].url} target="_blank" rel="noopener noreferrer" className="link-nav">
           {story.title}
         </a>
-      </h2>
+      </Heading>
       {story.summary && <p className="mt-1 text-sm leading-6 text-zinc-700 dark:text-zinc-300">{story.summary}</p>}
       <p className="mt-2 text-xs text-zinc-500">
         Reported by{" "}

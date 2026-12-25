@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { splitWeeks, weekLabel, weekStart } from "../lib/drill-weeks";
+import { groupNews, type NewsItem } from "../lib/news";
+import { splitWeeks as split, weekLabel, weekStart } from "../lib/weeks";
 
 const at = (slug: string, published_at: string) => ({ slug, published_at });
+const splitWeeks = (rows: ReturnType<typeof at>[], now: Date) => split(rows, now, (r) => r.published_at);
 const slugs = (rows: { slug: string }[] | undefined) => rows?.map((r) => r.slug);
 
-describe("drill weeks", () => {
+describe("weeks", () => {
   it("a week runs from Monday 00:00 to Sunday 23:59:59 UTC", () => {
     const monday = "2026-12-21T00:00:00.000Z";
     for (const t of [monday, "2026-12-23T12:00:00Z", "2026-12-27T23:59:59.999Z"]) expect(weekStart(new Date(t)).toISOString()).toBe(monday);
@@ -48,5 +50,23 @@ describe("drill weeks", () => {
   it("labels a week by its Monday, with the year only when it differs", () => {
     expect(weekLabel(new Date("2026-12-21T00:00:00Z"), new Date("2026-12-25T00:00:00Z"))).toBe("Dec 21");
     expect(weekLabel(new Date("2026-12-28T00:00:00Z"), new Date("2027-01-05T00:00:00Z"))).toBe("Dec 28, 2026");
+  });
+
+  it("a news story is in one week only, that of its latest report, with the most covered first", () => {
+    const item = (id: number, topic: string, source: string, sort_at: string): NewsItem => ({ id, topic, source, sort_at, url: `https://example.com/${id}`, title: topic, published_at: null, summary: "s", attack: null });
+    const now = new Date("2026-12-25T00:00:00Z");
+    const stories = groupNews(
+      [
+        item(1, "running", "A", "2026-12-18T00:00:00Z"),
+        item(2, "running", "B", "2026-12-22T00:00:00Z"),
+        item(3, "new", "A", "2026-12-24T00:00:00Z"),
+        item(4, "older", "A", "2026-12-16T00:00:00Z"),
+        item(5, "oldest", "A", "2026-06-02T00:00:00Z"),
+      ],
+      { now, days: Infinity, limit: Infinity },
+    );
+    const { latest, past } = split(stories, now, (s) => s.latest);
+    expect(latest?.rows.map((s) => s.key)).toEqual(["running", "new"]);
+    expect(past.map((w) => w.rows.map((s) => s.key))).toEqual([["older"], ["oldest"]]);
   });
 });

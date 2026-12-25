@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { backend } from "@/lib/backend";
-import { splitWeeks, weekLabel, type DrillWeek } from "@/lib/drill-weeks";
 import { splitByTools } from "@/lib/tools";
 import { useSession } from "@/lib/use-session";
+import { splitWeeks, weekLabel, type Week } from "@/lib/weeks";
+import { WeekTabs } from "../week-tabs";
 
 type Row = { id: number; slug: string; title: string; format: string; difficulty: number; is_hero: boolean; tool_slugs: string[] | null; published_at: string };
 type Load = { status: "loading" } | { status: "ready"; rows: Row[]; done: Map<number, boolean>; picked: Set<string> | null; now: Date } | { status: "error" };
@@ -67,7 +68,7 @@ export function DrillList() {
   }
 
   const ready = load;
-  const { latest, past } = splitWeeks(ready.rows, ready.now);
+  const { latest, past } = splitWeeks(ready.rows, ready.now, (d) => d.published_at);
   const picked = ready.picked ?? new Set<string>();
   const list = (rows: Row[]) => (
       <ul className="divide-y divide-zinc-200 rounded-lg border border-zinc-300 dark:divide-zinc-800 dark:border-zinc-700">
@@ -99,7 +100,7 @@ export function DrillList() {
   const guest = session.status !== "signed-in";
   return (
     <div className="space-y-6">
-      <Tabs showPast={showPast} />
+      <WeekTabs path="/drills" label="Which drills" past="Past Drills" showPast={showPast} />
       {guest && (
         <p className="rounded-lg border border-zinc-300 p-4 text-sm leading-6 dark:border-zinc-700">
           Without an account you can play the sample drill.{" "}
@@ -130,32 +131,12 @@ export function DrillList() {
   );
 }
 
-/** Links, not buttons: each tab has its own address, so Back and shared links work. */
-function Tabs({ showPast }: { showPast: boolean }) {
-  const tab = (label: string, href: string, current: boolean) => (
-    <Link
-      href={href}
-      scroll={false}
-      aria-current={current ? "page" : undefined}
-      className={`-mb-px border-b-2 px-1 py-2 font-medium ${current ? "border-zinc-900 text-zinc-900 dark:border-zinc-100 dark:text-zinc-100" : "link-nav border-transparent"}`}
-    >
-      {label}
-    </Link>
-  );
-  return (
-    <nav aria-label="Which drills" className="flex gap-6 border-b border-zinc-300 dark:border-zinc-700">
-      {tab("This Week", "/drills", !showPast)}
-      {tab("Past Drills", "/drills?show=past", showPast)}
-    </nav>
-  );
-}
-
 function forToolsFirst(rows: Row[], picked: Set<string>): Row[] {
   const { forYou, others } = splitByTools(rows, picked);
   return [...forYou, ...others];
 }
 
-function PastWeeks(props: { guest: boolean; weeks: DrillWeek<Row>[]; now: Date; renderList: (rows: Row[]) => React.ReactNode }) {
+function PastWeeks(props: { guest: boolean; weeks: Week<Row>[]; now: Date; renderList: (rows: Row[]) => React.ReactNode }) {
   const { guest, weeks, now, renderList } = props;
   if (weeks.length === 0) {
     return (

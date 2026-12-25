@@ -1,4 +1,4 @@
-// /feed.xml: this week's biggest threats as an RSS feed anyone can subscribe to. One entry per
+// /feed.xml: the last 30 days of threats as an RSS feed anyone can subscribe to. One entry per
 // incident (articles about the same incident are grouped), linking to the first report and naming
 // every source that covered it. Reads with the publishable key, so it sees exactly what a guest sees.
 import { cacheLife } from "next/cache";

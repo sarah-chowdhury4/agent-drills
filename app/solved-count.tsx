@@ -6,8 +6,11 @@ import { useProgress } from "@/lib/use-progress";
 
 const LEVELS = { easy: "Easy", medium: "Medium", hard: "Hard" };
 
-/** Solved drills out of the drills live now: a ring and, at full size, a bar for each difficulty. */
-export function SolvedCount({ progress, full = false }: { progress: Progress; full?: boolean }) {
+/**
+ * Solved drills out of the drills live now: a ring and, at full size, a bar for each difficulty.
+ * `button`: offer a drill to people who haven't solved any.
+ */
+export function SolvedCount({ progress, full = false, button = true }: { progress: Progress; full?: boolean; button?: boolean }) {
   const { played, solved, total, next, by_difficulty } = progress;
   const size = full ? "h-32 w-32" : "h-20 w-20";
   return (
@@ -43,7 +46,7 @@ export function SolvedCount({ progress, full = false }: { progress: Progress; fu
           ))}
         </ul>
       )}
-      {solved === 0 && next && (
+      {button && solved === 0 && next && (
         <Link href={`/drills/${next}`} className="btn">
           {played === 0 ? "Play your first drill" : "Play the next drill"}
         </Link>
@@ -52,19 +55,10 @@ export function SolvedCount({ progress, full = false }: { progress: Progress; fu
   );
 }
 
-/** The small counter on the home and drills pages. `invite`: what signed-out visitors see, if anything. */
-export function MyProgress({ invite = false }: { invite?: boolean }) {
+/** The small counter on the drills page. Nothing when signed out: the list there says to sign in. */
+export function MyProgress() {
   const state = useProgress();
   if (state.status === "ready") return <SolvedCount progress={state.progress} />;
-  if (state.status === "signed-out") {
-    return invite ? (
-      <p>
-        <Link href="/sign-in" className="link">
-          Sign in to track your progress
-        </Link>
-      </p>
-    ) : null;
-  }
   if (state.status === "error") return <p className="text-sm text-zinc-600 dark:text-zinc-400">We couldn&apos;t load your progress. Reload the page to try again.</p>;
   return null;
 }

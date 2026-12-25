@@ -43,7 +43,8 @@ export default function PrivacyPage() {
         <p>
           On Amazon Web Services in the United States (us-east-1), in a database where every table has row level security. Connections use HTTPS.
           Your browser keeps your sign-in session (in a cookie or in browser storage, depending on the setup) only to keep you signed in. The app
-          also keeps one small marker in the tab&apos;s session storage so it wakes the server only once per visit.
+          also keeps one small marker in the tab&apos;s session storage so it wakes the server only once per visit. A second one
+          remembers that someone is signed in on this browser, not who, so the home page opens on the right version. Signing out removes it.
         </p>
       </section>
 

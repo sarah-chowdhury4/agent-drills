@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { MyProgress } from "./solved-count";
 import { StudyBanner } from "./study/study-banner";
 
 export default function Home() {
@@ -24,6 +25,7 @@ export default function Home() {
             All drills
           </Link>
         </div>
+        <MyProgress invite />
       </main>
     </>
   );

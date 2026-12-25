@@ -323,6 +323,48 @@ describe.skipIf(!url)("row level security (local stack)", () => {
     expect((await player.from("user_tools").select("tool_id")).data).toHaveLength(1);
   });
 
+  it("progress: solved out of the drills live now; solving twice counts once, an unpublished drill in neither number", async () => {
+    type P = { played: number; solved: number; total: number; next: string | null; by_difficulty: { level: string; total: number; solved: number }[] };
+    const { client: fresh } = await signedIn("progress");
+    const progress = async () => {
+      const res = await fresh.rpc("my_progress");
+      expect(res.error).toBeNull();
+      return res.data as P;
+    };
+    const live = async () => (await service.from("drills").select("id").eq("status", "approved").not("published_at", "is", null)).data!.length;
+    const published_at = new Date().toISOString();
+    const rows = [1, 3, 5].map((difficulty) => ({ slug: `progress-${difficulty}-${tag}`, title: `progress ${difficulty} ${tag}`, status: "approved", is_hero: false, difficulty, published_at, format: "find_line", scenario }));
+    const made = await service.from("drills").insert(rows).select("id, difficulty");
+    expect(made.error).toBeNull();
+    const [easy, medium, hard] = [1, 3, 5].map((n) => made.data!.find((d) => d.difficulty === n)!.id as number);
+    drillIds.push(easy, medium, hard);
+    expect((await service.from("drill_solutions").insert([easy, medium, hard].map((drill_id) => ({ drill_id, solution })))).error).toBeNull();
+    const answer = async (id: number, line: number) =>
+      expect((await fresh.rpc("submit_drill_answer", { p_drill_id: id, p_answer: { file: "README.md", line }, p_time_ms: 1000 })).error).toBeNull();
+
+    const start = await progress();
+    expect(start).toMatchObject({ played: 0, solved: 0, total: await live() });
+    expect(start.next).toBeTruthy();
+    expect(start.by_difficulty.map((d) => d.level)).toEqual(["easy", "medium", "hard"]);
+
+    await answer(easy, 2);
+    await answer(easy, 2); // solved twice
+    await answer(medium, 1); // tried, not solved; the hard one isn't played
+    const after = await progress();
+    expect(after).toMatchObject({ played: 2, solved: 1, total: await live() });
+    expect(after.by_difficulty.map((d) => d.solved)).toEqual([1, 0, 0]);
+    expect(after.by_difficulty.reduce((n, d) => n + d.total, 0)).toBe(after.total);
+
+    // Taken down either way: out of both numbers, and back when it is published again.
+    for (const down of [{ status: "draft" }, { published_at: null }]) {
+      expect((await service.from("drills").update(down).eq("id", easy)).error).toBeNull();
+      expect(await progress()).toMatchObject({ solved: 0, total: after.total - 1 });
+      expect((await service.from("drills").update({ status: "approved", published_at }).eq("id", easy)).error).toBeNull();
+    }
+    expect(await progress()).toMatchObject({ solved: 1, total: after.total });
+    expect((await anon.rpc("my_progress")).error).not.toBeNull();
+  });
+
   it("a player can't write attempts directly, so a score can't be faked", async () => {
     const insert = await player.from("attempts").insert({ drill_id: ids.hero, correct: true, time_ms: 1 });
     expect(insert.error).not.toBeNull();

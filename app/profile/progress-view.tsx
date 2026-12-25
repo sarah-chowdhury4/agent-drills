@@ -1,41 +1,19 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { ATTACKS } from "@/lib/attacks.mjs";
-import { backend } from "@/lib/backend";
-import { activityGrid, monthLine, type Progress } from "@/lib/progress";
-import { useSession } from "@/lib/use-session";
+import { activityGrid, monthLine } from "@/lib/progress";
+import { useProgress } from "@/lib/use-progress";
+import { SolvedCount } from "../solved-count";
 
-type Load = { status: "loading" } | { status: "error" } | { status: "ready"; progress: Progress; today: Date };
-
-/** Your progress: the monthly line, solved counts, an activity grid and mastery by attack type. */
+/** Your progress: the monthly line, drills solved out of drills live, an activity grid and mastery by attack type. */
 export function ProgressView() {
-  const session = useSession();
-  const [load, setLoad] = useState<Load>({ status: "loading" });
+  const load = useProgress();
 
-  useEffect(() => {
-    if (session.status !== "signed-in") return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const { data, error } = await backend().rpc("my_progress");
-        if (cancelled) return;
-        if (error || !data) setLoad({ status: "error" });
-        else setLoad({ status: "ready", progress: data as Progress, today: new Date() });
-      } catch {
-        if (!cancelled) setLoad({ status: "error" });
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [session.status]);
-
-  if (session.status === "loading" || (session.status === "signed-in" && load.status === "loading")) {
+  if (load.status === "loading") {
     return <p className="text-zinc-500">Loading your progress…</p>;
   }
-  if (session.status === "signed-out") {
+  if (load.status === "signed-out") {
     return (
       <div className="space-y-3">
         <h1 className="text-2xl font-semibold">Your profile</h1>
@@ -46,15 +24,13 @@ export function ProgressView() {
       </div>
     );
   }
-  if (session.status === "error" || load.status === "error") {
+  if (load.status === "error") {
     return (
       <p role="alert" className="text-rose-700 dark:text-rose-400">
         We couldn&apos;t load your progress. Check your connection and reload the page.
       </p>
     );
   }
-  if (load.status !== "ready") return null;
-
   const { progress: p, today } = load;
   const weeks = activityGrid(p.days, today);
   const byAttack = new Map(p.by_attack.map((a) => [a.attack, a]));
@@ -70,18 +46,14 @@ export function ProgressView() {
         </p>
       </header>
 
+      <SolvedCount progress={p} full />
+
       {p.played === 0 ? (
-        <div className="space-y-3 rounded-lg border border-zinc-300 p-4 dark:border-zinc-700">
-          <p>You haven&apos;t played a drill yet. Your solved drills, activity and the attacks you spot will show up here.</p>
-          <Link href="/drills" className="btn inline-block px-4 py-2">
-            Play a drill
-          </Link>
-        </div>
+        <p>You haven&apos;t played a drill yet. Your activity and the attacks you spot will show up here.</p>
       ) : (
-        <dl className="grid grid-cols-3 gap-3 text-center">
+        <dl className="grid grid-cols-2 gap-3 text-center">
           {[
             ["Drills played", p.played],
-            ["Solved", p.solved],
             ["Right on the first try", p.first_try],
           ].map(([label, n]) => (
             <div key={label} className="rounded-lg border border-zinc-300 p-3 dark:border-zinc-700">

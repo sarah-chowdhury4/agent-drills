@@ -1,7 +1,12 @@
-/** What my_progress() returns (see the player_progress migration). */
+/** What my_progress() returns (see the progress_live_total migration). */
 export type Progress = {
   played: number;
   solved: number;
+  /** Drills live on the site now. */
+  total: number;
+  by_difficulty: { level: "easy" | "medium" | "hard"; total: number; solved: number }[];
+  /** Slug of the drill to play next; null when all are solved. */
+  next: string | null;
   first_try: number;
   by_attack: { attack: string; played: number; solved: number }[];
   days: { day: string; count: number }[];

@@ -11,8 +11,8 @@ export function AgentFace({ mood = "calm", className }: { mood?: keyof typeof MO
       <path d="M100 46V20" stroke="var(--foreground)" strokeWidth="12" strokeLinecap="round" />
       <circle cx="100" cy="16" r="13" fill="var(--foreground)" />
       <rect x="6" y="44" width="188" height="142" rx="38" fill="var(--foreground)" />
-      <circle className="face-eye" cx="66" cy="104" r="16" fill="var(--background)" />
-      <circle className="face-eye" cx="134" cy="104" r="16" fill="var(--background)" />
+      <ellipse className="face-eye" cx="66" cy="104" rx="16" ry="16" fill="var(--background)" />
+      <ellipse className="face-eye" cx="134" cy="104" rx="16" ry="16" fill="var(--background)" />
       {MOUTHS[mood]}
     </svg>
   );

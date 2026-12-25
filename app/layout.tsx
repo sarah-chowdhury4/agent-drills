@@ -43,6 +43,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
             <Link href="/drills" className="link-nav">
               Drills
             </Link>
+            <Link href="/threats" className="link-nav">
+              Threats
+            </Link>
             <AccountMenu />
           </nav>
         </header>

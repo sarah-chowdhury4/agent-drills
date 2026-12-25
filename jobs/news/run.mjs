@@ -1,5 +1,5 @@
 // News: reads the sources in data/news-sources.json, keeps articles about attacks on AI coding agents
-// and their tools, and stores their headlines and links in news_items for the feed on /drills and
+// and their tools, and stores their headlines and links in news_items for the feed on /threats and
 // /feed.xml. Runs daily: many feeds only hold their last day or two of articles.
 //
 // Usage: npm run news [-- options]

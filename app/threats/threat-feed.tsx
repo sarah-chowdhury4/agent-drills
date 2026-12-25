@@ -9,7 +9,7 @@ import { NEWS_COLUMNS, ago, groupNews, type NewsItem, type NewsStory } from "@/l
 type Practice = { slug: string; title: string };
 type Load = { status: "loading" } | { status: "ready"; stories: NewsStory[]; drills: Map<string, Practice>; now: Date } | { status: "error" };
 
-/** "This week's biggest threats": incidents from the daily news job, grouped across sources. */
+/** The stories on /threats: incidents from the daily news job, grouped across sources. */
 export function ThreatFeed() {
   const [load, setLoad] = useState<Load>({ status: "loading" });
 
@@ -49,29 +49,22 @@ export function ThreatFeed() {
     };
   }, []);
 
-  if (load.status === "loading") return <p className="text-sm text-zinc-500">Loading this week&apos;s threats…</p>;
-  if (load.status === "error") return <p className="text-sm text-zinc-500">This week&apos;s threats couldn&apos;t be loaded.</p>;
-  if (load.stories.length === 0) return null;
+  if (load.status === "loading") return <p className="text-zinc-500">Loading this week&apos;s threats…</p>;
+  if (load.status === "error") {
+    return (
+      <p role="alert" className="text-rose-700 dark:text-rose-400">
+        We couldn&apos;t load this week&apos;s threats. Check your connection and reload the page.
+      </p>
+    );
+  }
+  if (load.stories.length === 0) return <p className="text-zinc-600 dark:text-zinc-400">No new threats reported in the last 7 days.</p>;
 
   return (
-    <section aria-labelledby="threats-heading" className="space-y-4">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 id="threats-heading" className="text-xl font-semibold">
-          This week&apos;s biggest threats
-        </h2>
-        <a href="/feed.xml" className="link text-sm">
-          Subscribe (RSS)
-        </a>
-      </div>
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">
-        Attacks on AI coding agents and the tools they use, collected every day from security news sites and research blogs.
-      </p>
-      <ol className="space-y-3">
-        {load.stories.map((story) => (
-          <Story key={story.key} story={story} practice={load.drills.get(story.key)} now={load.now} />
-        ))}
-      </ol>
-    </section>
+    <ol className="space-y-3">
+      {load.stories.map((story) => (
+        <Story key={story.key} story={story} practice={load.drills.get(story.key)} now={load.now} />
+      ))}
+    </ol>
   );
 }
 
@@ -84,11 +77,11 @@ function Story({ story, practice, now }: { story: NewsStory; practice?: Practice
         <span>{ago(story.latest, now)}</span>
         {story.reports.length > 1 && <span>· covered by {story.reports.length} sources</span>}
       </div>
-      <h3 className="font-medium leading-6">
+      <h2 className="font-medium leading-6">
         <a href={story.reports[0].url} target="_blank" rel="noopener noreferrer" className="link-nav">
           {story.title}
         </a>
-      </h3>
+      </h2>
       {story.summary && <p className="mt-1 text-sm leading-6 text-zinc-700 dark:text-zinc-300">{story.summary}</p>}
       <p className="mt-2 text-xs text-zinc-500">
         Reported by{" "}

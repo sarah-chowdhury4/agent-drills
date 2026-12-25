@@ -99,7 +99,7 @@ Points and badges aren't the game; the drill is. What makes it fun:
 
 - **Briefing and "Read more"** are new drill fields. The model writes the briefing and "why it works" in our own words, with no links (the safety rules keep model-written links out). "Read more" links come only from trusted data: the advisory's own URL (from ingest), the MITRE ATLAS technique page, the CWE page, and a hand-checked list of explainers per attack type in `data/`.
 - **Titles** follow the title rule in the decisions below.
-- **Feed** groups drills into "This week's biggest threats" and earlier weeks.
+- **Drills page** has two tabs, This Week and Past Drills (grouped by week). The news feed, "This week's biggest threats", has its own page at `/threats`.
 
 ## 6D check (Dec 16)
 

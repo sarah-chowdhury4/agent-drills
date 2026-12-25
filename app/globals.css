@@ -122,6 +122,25 @@ body {
   }
 }
 
+/* A jump back from the line, then a shiver. */
+@keyframes spook {
+  15% {
+    translate: 14px -18px;
+  }
+  35% {
+    translate: 10px 0;
+  }
+  45%,
+  65%,
+  85% {
+    translate: 6px 0;
+  }
+  55%,
+  75% {
+    translate: 12px 0;
+  }
+}
+
 @keyframes flip {
   from {
     background: transparent;
@@ -476,5 +495,29 @@ html[data-opening] #page {
   }
   .face-eye {
     animation: blink 5s infinite;
+  }
+  /* A poisoned line has reached the agent: it jumps, stares and gasps until the line has passed. */
+  .face-eye,
+  .face-pupil,
+  .face-mouth {
+    transition: all 0.12s ease-out;
+  }
+  .stream[data-spooked] svg {
+    animation: spook 0.7s ease-out;
+  }
+  .stream[data-spooked] .face-eye {
+    animation: none;
+    rx: 25px;
+    ry: 27px;
+  }
+  .stream[data-spooked] .face-pupil {
+    r: 7px;
+  }
+  .stream[data-spooked] .face-mouth {
+    x: 86px;
+    y: 142px;
+    width: 28px;
+    height: 32px;
+    rx: 14px;
   }
 }

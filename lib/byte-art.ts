@@ -79,17 +79,89 @@ export function noise(a: number, b: number): number {
   return ((h ^ (h >>> 16)) >>> 0) / 4294967296;
 }
 
-export type StreamLine = { text: string; poisoned?: boolean };
+const mod = (n: number, m: number) => ((n % m) + m) % m;
+
+/**
+ * The text of the stream, line by line. Every so often one message, on a random line, turns out to be
+ * poisoned: it comes in looking like the rest, turns red, and runs into the agent. Poisoned messages come
+ * from `poison`, or are the line's own text without it. A character keeps its id as it moves; its cell is
+ * the id plus the line's offset, so the end of a message arrives first.
+ */
+export function createLanes(lines: string[], poison?: string[], random: () => number = Math.random) {
+  const lanes = lines.map((text) => ({ source: `${text}    `, shift: 0 }));
+  let bad: { lane: number; text: string; start: number; end: number; turned: number } | null = null;
+  let last = -1;
+  let next = 0; // the tick the next poisoned message may be picked at
+  let first = true;
+  const offsetOf = (l: number, tick: number) => Math.floor(tick * (0.34 + noise(l, 3) * 0.3));
+
+  function pick(tick: number, cells: number) {
+    // Only between two messages that haven't come in yet, and on a line where that is soon.
+    const options = lanes
+      .map(({ source, shift }, lane) => {
+        const edge = -offsetOf(lane, tick) + (first ? Math.round(cells * 0.25) : 0);
+        return { lane, end: edge - mod(edge - shift, source.length), wait: mod(edge - shift, source.length) };
+      })
+      .filter(({ lane }) => lanes.length === 1 || lane !== last)
+      .sort((a, b) => a.wait - b.wait);
+    const soon = options.filter(({ wait }) => wait <= 12);
+    const { lane, end } = soon.length ? soon[Math.floor(random() * soon.length)] : options[0];
+    const text = poison ? `${poison[Math.floor(random() * poison.length)]}    ` : lanes[lane].source;
+    bad = { lane, text, start: end - text.length, end, turned: 0 };
+    last = lane;
+    first = false;
+  }
+
+  return {
+    offsetOf,
+    /** Moves on to this tick. True while a poisoned message is running into the agent. */
+    step(tick: number, cells: number): boolean {
+      if (!bad) {
+        if (tick >= next) pick(tick, cells);
+        return false;
+      }
+      const offset = offsetOf(bad.lane, tick);
+      const length = bad.text.trimEnd().length;
+      const front = bad.start + length + offset;
+      if (!bad.turned && front >= Math.min(length, cells * 0.38)) bad.turned = tick;
+      if (bad.start + offset >= cells) {
+        lanes[bad.lane].shift = bad.start;
+        bad = null;
+        next = tick + 25 + Math.floor(random() * 45);
+        return false;
+      }
+      return front >= cells;
+    },
+    /** The character with this id on a line, and whether it shows as poisoned. Red sweeps back from the front. */
+    at(l: number, id: number, tick: number): { ch: string; red: boolean } {
+      const { source, shift } = lanes[l];
+      if (bad?.lane !== l || id >= bad.end) return { ch: source[mod(id - shift, source.length)], red: false };
+      if (id < bad.start) return { ch: source[mod(id - bad.start, source.length)], red: false };
+      return { ch: bad.text[id - bad.start], red: bad.turned > 0 && bad.end - id <= (tick - bad.turned + 1) * 5 };
+    },
+  };
+}
 
 /**
  * One character per cell. Each cell turns from text to a hex digit to a bit as it nears the agent's
- * face, and back into text near the pointer. Drawn once, without moving, for people who ask for less motion.
+ * face, and back into text near the pointer. `onSpook` hears when a poisoned message reaches the face and when
+ * it has passed. Drawn once, without moving, for people who ask for less motion.
  */
-export function drawStream(box: HTMLElement, canvas: HTMLCanvasElement, face: Element, lines: StreamLine[]): () => void {
+export function drawStream(box: HTMLElement, canvas: HTMLCanvasElement, face: Element, text: { lines: string[]; poison?: string[] }, onSpook: (spooked: boolean) => void): () => void {
+  const { lines } = text;
+  const lanes = createLanes(lines, text.poison);
+  let spooked = false;
+  let place = { x: 0, top: 0, height: 0 }; // the face at rest: it jumps when spooked, and the lines shouldn't
   const mono = monoFont();
   let pointerX = -999;
   let pointerY = -999;
   let tick = 40;
+
+  const measure = () => {
+    const f = face.getBoundingClientRect();
+    const b = box.getBoundingClientRect();
+    place = { x: f.left - b.left + f.width * 0.12, top: f.top - b.top + f.height * 0.27, height: f.height };
+  };
 
   const draw = () => {
     const sized = fit(canvas);
@@ -97,26 +169,27 @@ export function drawStream(box: HTMLElement, canvas: HTMLCanvasElement, face: El
     const [ctx, w, h] = sized;
     const css = getComputedStyle(document.documentElement);
     const [ink, ground, muted, red, redInk] = ["--foreground", "--background", "--muted", "--red", "--red-ink"].map((v) => css.getPropertyValue(v).trim());
-    const f = face.getBoundingClientRect();
-    const b = box.getBoundingClientRect();
-    const faceX = f.left - b.left + f.width * 0.12;
-    const faceTop = f.top - b.top + f.height * 0.27;
-    const lane = (f.height * 0.68) / lines.length;
+    const { x: faceX, top: faceTop } = place;
+    const lane = (place.height * 0.68) / lines.length;
     const gap = lines.length > 1 ? (h - lane * 1.6) / (lines.length - 1) : 0;
     const fontSize = w < 600 ? 13 : Math.min(21, 14 + w / 320);
     const cell = Math.round(fontSize * 0.72);
     const cells = Math.ceil(faceX / cell);
 
-    lines.forEach(({ text, poisoned }, l) => {
-      const source = `${text}    `;
+    let now = lanes.step(tick, cells);
+    // Without motion, the one drawing shows the poisoned line arriving.
+    if (still()) while (!now && tick < 5000) now = lanes.step(++tick, cells);
+    if (now !== spooked) onSpook((spooked = now));
+
+    lines.forEach((_, l) => {
       const from = lane * 0.8 + gap * l;
       const to = faceTop + lane * (l + 0.5);
-      const offset = Math.floor(tick * (0.34 + noise(l, 3) * 0.3));
-      const colour = poisoned ? red : ink;
+      const offset = lanes.offsetOf(l, tick);
       for (let c = 0; c < cells; c++) {
         const k = c / cells;
         const id = c - offset;
-        const ch = source[((id % source.length) + source.length) % source.length];
+        const { ch, red: poisoned } = lanes.at(l, id, tick);
+        const colour = poisoned ? red : ink;
         const code = ch.charCodeAt(0);
         // Lanes close in on the face in whole steps, like cells on a grid.
         const e = Math.min(1, Math.max(0, (k - 0.42) / 0.5));
@@ -177,10 +250,14 @@ export function drawStream(box: HTMLElement, canvas: HTMLCanvasElement, face: El
     frame = requestAnimationFrame(loop);
   };
   const dark = matchMedia("(prefers-color-scheme: dark)");
-  const resized = new ResizeObserver(draw);
+  const resized = new ResizeObserver(() => {
+    measure();
+    draw();
+  });
   resized.observe(canvas);
   dark.addEventListener("change", draw);
   document.fonts.ready.then(draw);
+  measure();
   draw();
   if (!still()) frame = requestAnimationFrame(loop);
 

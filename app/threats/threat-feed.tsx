@@ -7,7 +7,7 @@ import { ATTACKS } from "@/lib/attacks.mjs";
 import { backend } from "@/lib/backend";
 import { NEWS_COLUMNS, ago, groupNews, type NewsItem, type NewsStory } from "@/lib/news";
 import { splitWeeks, weekLabel } from "@/lib/weeks";
-import { ByteStream, DAILY_LINES } from "../byte-stream";
+import { ByteStream, DAILY_LINES, POISONED_LINES } from "../byte-stream";
 import { LoadingRings } from "../loading-rings";
 import { WeekTabs } from "../week-tabs";
 
@@ -49,7 +49,7 @@ export function ThreatFeed() {
 
   // The newest stories run into the agent, all of them in red.
   const stories = load.status === "ready" ? load.stories : null;
-  const lines = useMemo(() => (stories?.length ? stories.slice(0, 3).map((s) => ({ text: s.title, poisoned: true })) : DAILY_LINES.filter((l) => l.poisoned)), [stories]);
+  const lines = useMemo(() => (stories?.length ? stories.slice(0, 3).map((s) => s.title) : DAILY_LINES.slice(0, 3)), [stories]);
 
   if (load.status === "loading") return <LoadingRings label="Loading threats" />;
   if (load.status === "error") {
@@ -72,7 +72,7 @@ export function ThreatFeed() {
   );
   return (
     <>
-      <ByteStream lines={lines} size="small" />
+      <ByteStream lines={lines} poison={stories?.length ? undefined : POISONED_LINES} size="small" />
       <div className="wrap space-y-7 pt-6">
         <WeekTabs path="/threats" label="Which threats" past="Past threats" showPast={showPast} count={shown ? `${shown} ${shown === 1 ? "threat" : "threats"}` : undefined} />
       {showPast ? (

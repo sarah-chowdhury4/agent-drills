@@ -9,7 +9,7 @@ import { useDrillList, type DrillListState } from "@/lib/use-drill-list";
 import { useProgress } from "@/lib/use-progress";
 import { splitWeeks, weekLabel } from "@/lib/weeks";
 import { Bits } from "./bits";
-import { ByteStream, DAILY_LINES } from "./byte-stream";
+import { ByteStream, DAILY_LINES, POISONED_LINES } from "./byte-stream";
 import { DrillCards, QUESTION } from "./drills/drill-cards";
 import { LoadingRings } from "./loading-rings";
 
@@ -129,7 +129,7 @@ function PlayerHome({ progress, list }: { progress: Progress; list: DrillListSta
         </Hero>
       )}
       <div className="mt-7">
-        <ByteStream lines={DAILY_LINES} size="big" />
+        <ByteStream lines={DAILY_LINES} poison={POISONED_LINES} size="big" />
       </div>
       <section className="wrap space-y-6 pb-16 pt-5" aria-labelledby="this-week">
         <div className="flex flex-wrap items-end justify-between gap-x-10 gap-y-3">

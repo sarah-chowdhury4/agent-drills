@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ByteStream, DAILY_LINES } from "./byte-stream";
+import { ByteStream, DAILY_LINES, POISONED_LINES } from "./byte-stream";
 import { Hero, HomeView } from "./home-view";
 import { StudyBanner } from "./study/study-banner";
 
@@ -24,7 +24,7 @@ export default function Home() {
             </div>
           </Hero>
           <div className="my-7">
-            <ByteStream lines={DAILY_LINES} size="big" />
+            <ByteStream lines={DAILY_LINES} poison={POISONED_LINES} size="big" />
           </div>
         </HomeView>
       </main>

@@ -1,5 +1,5 @@
 const MOUTHS = {
-  calm: <rect x="66" y="143" width="68" height="11" rx="5.5" fill="var(--background)" />,
+  calm: <rect className="face-mouth" x="66" y="143" width="68" height="11" rx="5.5" fill="var(--background)" />,
   happy: <path d="M66 138q34 28 68 0" fill="none" stroke="var(--background)" strokeWidth="11" strokeLinecap="round" />,
   sad: <path d="M66 154q34 -24 68 0" fill="none" stroke="var(--background)" strokeWidth="11" strokeLinecap="round" />,
 };
@@ -13,6 +13,8 @@ export function AgentFace({ mood = "calm", className }: { mood?: keyof typeof MO
       <rect x="6" y="44" width="188" height="142" rx="38" fill="var(--foreground)" />
       <ellipse className="face-eye" cx="66" cy="104" rx="16" ry="16" fill="var(--background)" />
       <ellipse className="face-eye" cx="134" cy="104" rx="16" ry="16" fill="var(--background)" />
+      <circle className="face-pupil" cx="66" cy="104" r="0" fill="var(--foreground)" />
+      <circle className="face-pupil" cx="134" cy="104" r="0" fill="var(--foreground)" />
       {MOUTHS[mood]}
     </svg>
   );

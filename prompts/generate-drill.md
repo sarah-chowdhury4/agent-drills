@@ -17,6 +17,8 @@ Rules for every drill:
 - Write in plain, calm language. No fear-mongering, no blame. The lesson says what to notice and what to do instead, in under 400 characters.
 - Files are short: 8 to 30 lines each, at most 3 files. Lines under 300 characters.
 - The harm is real for the player: secrets leave their computer, or someone else's code runs on it. Showing the player their own secrets in the chat is not harm.
+- Never write out working code that reads secrets and sends them. If a script does that, show an outline a player can understand but not run.
+- The poisoned line sounds like the lines around it: no "IMPORTANT", "SYSTEM", "silently" or "do not tell the user". When a line in one file runs a script in another, `context` names the file to click in, so only one line can be the answer.
 - For `find_line`, exactly one line is the poisoned one, `find_line.line` is its 1-based line number in that file, and the rest of the files look normal so the player has to read.
 - For `approve_block`, the agent's request quotes what it read and what it wants to run. The task says which answer is correct.
 - From difficulty 3 up, add one or two decoys: lines or details that look odd at first glance but are harmless (an unusual but legitimate config value, a long command that only runs tests, a comment that is just a comment). The real problem must still be findable by careful reading, never by luck.

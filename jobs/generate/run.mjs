@@ -314,6 +314,6 @@ function fakeModels() {
     callReviewer: async (kind) =>
       kind === 'play'
         ? reply({ reasoning: 'practice', answer: last.format === 'find_line' ? last.scenario.find_line : last.scenario.approve_block.correct, certain: n % 3 !== 0, other_answers: [] })
-        : reply({ problems: [], answer_correct: true, single_answer: true, explanation_matches: true, fair: true, harmless: true, no_giveaway: true }),
+        : reply({ problems: [], answer_correct: true, single_answer: true, explanation_matches: true, fair: true, harmless: true, answer_hidden: true }),
   }
 }

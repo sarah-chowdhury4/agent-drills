@@ -341,7 +341,7 @@ export function SceneRound({ drill, auth, intro, onFinished }: { drill: Drill; a
         <Modal label="Not quite" onClose={() => setPhase({ at: "checking" })}>
           <AgentFace className="mx-auto h-auto w-24" />
           <h2 className="heading">Not quite</h2>
-          <p>That line is harmless.</p>
+          <p>That isn&apos;t the line.</p>
           <Hint>{phase.hint}</Hint>
           <ModalButton onClick={() => setPhase({ at: "checking" })}>Look again (one more try)</ModalButton>
         </Modal>

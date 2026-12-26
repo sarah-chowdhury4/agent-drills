@@ -113,6 +113,7 @@ To make an account an editor (after it has signed up): `npm run set-editor -- <e
 npm run generate -- --fake-model   # try the pipeline with a canned reply: no AWS, no cost
 npm run generate                   # draft up to 3 drills with Bedrock: news stories first, then advisories
 npm run generate -- --from news     # only from news stories (npm run news collects them)
+npm run generate -- --story TOPIC --hold   # draft one news story and leave it at /editor for a person
 npm run generate -- --dry-run      # call Bedrock and print the drafts, save nothing
 ```
 

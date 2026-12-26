@@ -38,6 +38,9 @@ function realNameErrors(drill, packages) {
   return errors
 }
 
+/** What the firewall in front of a deployed backend is known to refuse in a saved drill. */
+const FIREWALL = /\.\.\/|<\/?(script|iframe|img|svg|object|embed|style|body)\b|javascript:|\b(https?|ftps?|file):\/\/\d{1,3}(\.\d{1,3}){3}/i
+
 function words(text) {
   return (text.toLowerCase().match(/[a-z0-9_~./-]{3,}/g) ?? []).filter((w) => !STOP.has(w))
 }
@@ -138,6 +141,7 @@ function sceneErrors(drill, ctx) {
  */
 export function draftProblems(drill, ctx) {
   const errors = validateDrill(drill)
+  if (FIREWALL.test(JSON.stringify([drill.title, drill.scenario]))) errors.push('contains text the site\'s firewall refuses (a ../ path, an HTML tag such as <script>, a javascript: link or a URL with an IP address); say it another way')
   if (drill.format !== ctx.format) errors.push(`format must be ${ctx.format}`)
   for (const id of drill.atlas_ids ?? []) if (!ctx.techniqueIds.has(id)) errors.push(`atlas_ids: ${id} is not a MITRE ATLAS technique we know`)
   if (!drill.atlas_ids?.length) errors.push('atlas_ids: give at least one technique')

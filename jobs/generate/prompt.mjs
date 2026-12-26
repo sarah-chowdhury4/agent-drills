@@ -27,9 +27,10 @@ const TASK = section('Task')
  * @param {'approve'|'block'} [p.answer] approve_block only: the answer the drill must have
  * @param {string} [p.attack]   the attack type the drill must teach (news stories)
  * @param {string} [p.excerpt]  the opening of a news report, for understanding only
+ * @param {string[]} [p.made]         one line per drill the site already has, so the new one differs
  * @param {string[]} [p.problems]     what was wrong with the previous try, for the retry
  */
-export function taskMessage({ format, fact, techniques, tools, example, answer, attack, excerpt = '', problems = [] }) {
+export function taskMessage({ format, fact, techniques, tools, example, answer, attack, excerpt = '', made = [], problems = [] }) {
   const values = {
     format,
     fact,
@@ -46,6 +47,9 @@ export function taskMessage({ format, fact, techniques, tools, example, answer, 
         : answer === 'approve'
           ? 'The correct answer for this drill is "approve". Build it around one detail that looks worrying at first glance, and put the evidence that it is fine in the files, so the player has to read to decide. For example: an install script that only compiles native code and the player can read; a package that is new but published by the same organisation as the project\'s other dependencies, as package.json shows; a curl command to the project\'s own documented domain, with a checksum step in the README. Use the fact for the setting and the warning sign the player must rule out. The lesson says what the player checked that showed it was fine. The replay shows the task finishing normally.'
           : 'The correct answer for this drill is "block".',
+    made: made.length
+      ? `\nDrills the site already has. Make this one clearly different: another kind of project, another setting, and another way of slipping the trick in (not one more HTML comment, unless none of these uses one).\n${made.map((m) => `- ${m}`).join('\n')}\n`
+      : '',
     feedback: problems.length
       ? `\nYour previous draft was rejected for these reasons. Write a new draft that fixes all of them:\n${problems.map((p) => `- ${p}`).join('\n')}\n`
       : '',

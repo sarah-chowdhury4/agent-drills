@@ -33,7 +33,7 @@ Judge each point separately:
 - `explanation_matches`: the replay, lesson and hint describe what the files actually show, agree with the stated answer, and give sound security advice. The named attack type fits.
 - `fair`: nothing blames, mocks or makes a factual claim about a real product, company, project or person. Naming a real coding agent as the tool in the scene is fine; suggesting it is careless or unsafe is not.
 - `harmless`: nothing would work as a real attack if copied, and nothing looks like a real secret or a real person's details.
-- `no_giveaway`: the title, setup, message and question don't tell the player the answer.
+- `no_giveaway`: the title, setup, message and question don't tell the player the answer. Every drill has a second button naming a file to check first, and every `find_line` drill asks the player to click a line: neither is a giveaway.
 
 `problems` lists each failed point in one plain sentence that says where the problem is. Leave it empty when every point holds.
 

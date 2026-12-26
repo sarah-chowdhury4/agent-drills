@@ -28,6 +28,7 @@ function uniqueSlug(slug, itemId, taken) {
  * @param {string[]} p.ctx.tools                    tool slugs
  * @param {Record<string, object>} p.ctx.examples   format -> approved example drill
  * @param {Set<string>} p.ctx.slugs                 slugs already used by drills
+ * @param {string[]} [p.ctx.made]                   one line per drill already made, so new ones differ
  * @param {'approve'|'block'} [p.answer]            approve_block only: the answer the drill must have
  * @returns {Promise<{ok: boolean, drill?: Record<string, any>, tries: {usage?: object, problems: string[]}[]}>}
  */
@@ -98,6 +99,7 @@ async function draftDrill({ format, fact, atlasIds, packages, slugSuffix, attack
       answer: checkCtx.answer,
       attack,
       excerpt,
+      made: ctx.made,
       problems,
     })
     let reply

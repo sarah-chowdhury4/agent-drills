@@ -30,7 +30,7 @@ const GENERIC = new Set(
     'issue issues pull request requests unmerged campaign worm backdoor phishing scan scans scanning flaw bug ' +
     'vulnerability sandbox escape config folder supply chain install script scripts pipeline workflow workflows ' +
     'action actions github npm pypi mcp cicd coding code ai llm cli steganographic image images insecure triage ' +
-    'experiment research crypto developer developers windows macos linux').split(' '),
+    'experiment research crypto developer developers windows macos linux oauth login probing probe exposure exposed unauth').split(' '),
 )
 
 /** Real names to keep out of a drill drafted from this story: the specific words in its topic. */

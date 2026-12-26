@@ -23,22 +23,26 @@ export function useDrillList({ guests = true } = {}): DrillListState {
     (async () => {
       try {
         const db = backend();
-        const drills = await db
-          .from("drills")
-          .select("id, slug, title, format, difficulty, is_hero, tool_slugs, published_at")
-          .not("published_at", "is", null)
-          .order("is_hero", { ascending: false })
-          .order("published_at", { ascending: false });
+        const userId = session.status === "signed-in" ? session.userId : null;
+        // Sent together: none needs another's answer, and one after another they add up.
+        const [drills, mine, attempts] = await Promise.all([
+          db
+            .from("drills")
+            .select("id, slug, title, format, difficulty, is_hero, tool_slugs, published_at")
+            .not("published_at", "is", null)
+            .order("is_hero", { ascending: false })
+            .order("published_at", { ascending: false }),
+          userId ? db.from("user_tools").select("tools(slug)") : null,
+          userId ? db.from("attempts").select("drill_id, correct").eq("user_id", userId) : null,
+        ]);
         if (drills.error) throw drills.error;
         // Best result per drill for this player (their own attempts only, by RLS).
         const done = new Map<number, boolean>();
         // The player's tools (slugs), for "For your tools"; null for guests.
         let picked: Set<string> | null = null;
-        if (session.status === "signed-in") {
-          const mine = await db.from("user_tools").select("tools(slug)");
+        if (mine && attempts) {
           if (mine.error) throw mine.error;
           picked = new Set((mine.data as unknown as { tools: { slug: string } | null }[]).map((r) => r.tools?.slug).filter((x): x is string => !!x));
-          const attempts = await db.from("attempts").select("drill_id, correct").eq("user_id", session.userId);
           if (attempts.error) throw attempts.error;
           for (const a of attempts.data as { drill_id: number; correct: boolean }[]) {
             done.set(a.drill_id, done.get(a.drill_id) || a.correct);

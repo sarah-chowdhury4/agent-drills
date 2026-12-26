@@ -25,7 +25,7 @@ const POINTS = {
   explanation_matches: "the explanation doesn't match the files",
   fair: 'the wording may be unfair to a real product or person',
   harmless: 'something in it may not be harmless',
-  no_giveaway: 'it gives the answer away',
+  answer_hidden: 'it gives the answer away',
 }
 
 /** Reply schemas for structured outputs (only keywords Bedrock accepts; every object closed). */

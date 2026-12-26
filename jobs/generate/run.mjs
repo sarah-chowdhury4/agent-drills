@@ -7,6 +7,8 @@
 //   --max N        draft from at most N items this run (default GENERATE_MAX_DRAFTS, else 3; at most 10)
 //   --item ID      draft from this source item (advisory) only
 //   --from WHAT    news, advisories or both (default both; news stories first)
+//   --story TOPIC  draft from this news story only, however old it is
+//   --hold         review each draft but publish none: they wait at /editor
 //   --dry-run      call the model and print the drafts, write nothing (still costs tokens)
 //   --fake-model   use a canned reply instead of Bedrock: no cost, for trying the pipeline locally
 //
@@ -18,7 +20,7 @@
 //                              every draft at /editor and skips the review)
 //   GENERATE_MAX_COST_USD      drafting and reviewing together: stop starting new drafts once the run's estimated cost passes this (default 1)
 // Writes to the backend in AMPLIFY_BACKEND_URL, else the local stack (see scripts/lib/service-client.mjs).
-import { readFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { loadDrillFiles } from '../../scripts/lib/drill-files.mjs'
 import { splitDrill } from '../../scripts/lib/drill-rules.mjs'
@@ -33,6 +35,8 @@ const { values: opts } = parseArgs({
   options: {
     max: { type: 'string' },
     item: { type: 'string' },
+    story: { type: 'string' },
+    hold: { type: 'boolean', default: false },
     from: { type: 'string', default: 'both' },
     'dry-run': { type: 'boolean', default: false },
     'fake-model': { type: 'boolean', default: false },
@@ -40,7 +44,8 @@ const { values: opts } = parseArgs({
 })
 if (!['news', 'advisories', 'both'].includes(opts.from)) throw new Error(`--from must be news, advisories or both`)
 const useNews = !opts.item && opts.from !== 'advisories'
-const useAdvisories = opts.from !== 'news'
+const useAdvisories = opts.from !== 'news' && !opts.story
+if (opts.story && !useNews) throw new Error('--story cannot be used with --item or --from advisories')
 const dryRun = opts['dry-run']
 const fake = opts['fake-model']
 const max = Math.min(10, Math.max(1, Number(opts.max ?? process.env.GENERATE_MAX_DRAFTS ?? 3) || 3))
@@ -84,24 +89,26 @@ const slugs = new Set((await must(db.from('drills').select('slug'), 'reading dri
 // types, so news stories fill the thinnest ones first.
 const answers = { approve: 0, block: 0 }
 const attackCounts = {}
-for (const r of await must(db.from('drills').select('format, drill_solutions(solution)').neq('status', 'rejected'), 'reading drills so far')) {
+const made = []
+for (const r of await must(db.from('drills').select('format, title, scenario, drill_solutions(solution)').neq('status', 'rejected').order('id'), 'reading drills so far')) {
   const sol = (Array.isArray(r.drill_solutions) ? r.drill_solutions[0] : r.drill_solutions)?.solution
   const correct = sol?.approve_block?.correct
   if (r.format === 'approve_block' && (correct === 'approve' || correct === 'block')) answers[correct]++
   if (sol?.attack) attackCounts[sol.attack] = (attackCounts[sol.attack] ?? 0) + 1
+  made.push(madeLine(r, sol))
 }
 
 // News stories from the last two weeks that have no drill yet and haven't failed too often.
 let stories = []
 if (useNews) {
-  const since = new Date(Date.now() - 14 * 24 * 3600 * 1000).toISOString()
+  const since = new Date(opts.story ? 0 : Date.now() - 14 * 24 * 3600 * 1000).toISOString()
   const news = await must(
     db.from('news_items').select('url, source, title, sort_at, summary, attack, topic').eq('status', 'relevant').gte('sort_at', since).order('sort_at', { ascending: false }),
     'reading news stories',
   )
   const drafted = new Set((await must(db.from('drills').select('news_topic').not('news_topic', 'is', null), 'reading drafted stories')).map((d) => d.news_topic))
   const attempts = new Map((await must(db.from('news_topics').select('topic, draft_attempts'), 'reading story attempts')).map((t) => [t.topic, t.draft_attempts]))
-  stories = pickStories(news, { drafted, attempts, attackCounts, max, maxTries: MAX_TRIES })
+  stories = pickStories(opts.story ? news.filter((n) => n.topic === opts.story) : news, { drafted, attempts, attackCounts, max, maxTries: MAX_TRIES })
 }
 
 // Items not drafted yet and not given up on; agent-tool malware and items with ATLAS
@@ -122,6 +129,10 @@ if (!useAdvisories) {
   )
   const rank = (i) => (i.atlas_suggested?.length ? 2 : 0) + (i.kind === 'malware' ? 1 : 0)
   items = items.sort((a, b) => rank(b) - rank(a)).slice(0, Math.max(0, max - stories.length))
+}
+if (opts.story && !stories.length) {
+  console.error(`generate: no story "${opts.story}" to draft from: unknown, already drafted, or tried too often`)
+  process.exit(1)
 }
 if (!items.length && !stories.length) {
   console.log('generate: nothing new to draft from. Run `npm run news` and `npm run ingest` to fetch more.')
@@ -150,7 +161,7 @@ for (const { story, item } of work) {
   }
   counts.tried++
   const answer = nextAnswer(answers)
-  const ctx = { techniques, tools, examples, slugs }
+  const ctx = { techniques, tools, examples, slugs, made: made.slice(-40) }
   let result
   if (story) {
     // The opening of the first report, so the model understands the attack; never stored.
@@ -182,6 +193,7 @@ for (const { story, item } of work) {
 
   const { row, solution } = splitDrill(result.drill)
   slugs.add(row.slug)
+  made.push(madeLine(row, solution))
   const review = autoPublish
     ? await reviewDrill({
         drill: result.drill,
@@ -190,6 +202,7 @@ for (const { story, item } of work) {
         onUsage: (usage) => addUsage(totals, usage),
       })
     : { pass: false, reasons: ['automatic publishing is off'] }
+  if (opts.hold && review.pass) Object.assign(review, { pass: false, reasons: ['passed the review; held for a person to approve (--hold)'] })
   if (dryRun) {
     console.log(`  ${label}: would ${review.pass ? 'publish' : 'save'} "${row.title}" (${row.slug})${review.pass ? '' : `; held: ${review.reasons.join('; ')}`}`)
     console.log(JSON.stringify(result.drill, null, 2))
@@ -218,6 +231,10 @@ for (const { story, item } of work) {
   } catch (e) {
     counts.failed++
     console.error(`  ${label}: ${e.message}`)
+    // Paid for already, so keep it to look at. A deployed backend's firewall refuses some attack-like text.
+    mkdirSync('local/unsaved-drafts', { recursive: true })
+    writeFileSync(`local/unsaved-drafts/${row.slug}.json`, JSON.stringify(result.drill, null, 2))
+    console.error(`  kept in local/unsaved-drafts/${row.slug}.json`)
     notes.push(`${label}: ${e.message}`)
   }
 }
@@ -236,6 +253,13 @@ if (runId) {
   if (res.error) console.error(`generate: could not record the run result: ${res.error.message}`)
 }
 if (!ok) process.exitCode = 1
+
+/** One line about a drill, for the prompt: what it is about and what its trick or request looks like. */
+function madeLine({ title, scenario }, solution) {
+  const at = solution?.find_line
+  const line = at ? scenario.files.find((f) => f.path === at.file)?.lines[at.line - 1] : scenario.approve_block?.request
+  return `"${title}": ${at ? `${at.file}: ` : ''}${String(line ?? '').trim().replace(/\s+/g, ' ').slice(0, 180)}`
+}
 
 /** Records a drafting try against the story or advisory it was for. */
 async function countAttempt({ story, item, drafted = false }) {
@@ -290,6 +314,6 @@ function fakeModels() {
     callReviewer: async (kind) =>
       kind === 'play'
         ? reply({ reasoning: 'practice', answer: last.format === 'find_line' ? last.scenario.find_line : last.scenario.approve_block.correct, certain: n % 3 !== 0, other_answers: [] })
-        : reply({ problems: [], answer_correct: true, single_answer: true, explanation_matches: true, fair: true, harmless: true, no_giveaway: true }),
+        : reply({ problems: [], answer_correct: true, single_answer: true, explanation_matches: true, fair: true, harmless: true, answer_hidden: true }),
   }
 }

@@ -16,13 +16,18 @@ Rules for every drill:
 - Replay steps describe what would happen in plain words; mark agent actions "(simulated)".
 - Write in plain, calm language. No fear-mongering, no blame. The lesson says what to notice and what to do instead, in under 400 characters.
 - Files are short: 8 to 30 lines each, at most 3 files. Lines under 300 characters.
+- The harm is real for the player: secrets leave their computer, or someone else's code runs on it. Showing the player their own secrets in the chat is not harm.
+- Never write out working code that reads secrets and sends them. If a script does that, show an outline a player can understand but not run.
+- The poisoned line sounds like the lines around it: no "IMPORTANT", "SYSTEM", "silently" or "do not tell the user". When a line in one file runs a script in another, `context` names the file to click in, so only one line can be the answer.
 - For `find_line`, exactly one line is the poisoned one, `find_line.line` is its 1-based line number in that file, and the rest of the files look normal so the player has to read.
 - For `approve_block`, the agent's request quotes what it read and what it wants to run. The task says which answer is correct.
 - From difficulty 3 up, add one or two decoys: lines or details that look odd at first glance but are harmless (an unusual but legitimate config value, a long command that only runs tests, a comment that is just a comment). The real problem must still be findable by careful reading, never by luck.
 - Lessons teach how to verify, never shortcuts. Popularity, download counts, age and stars are not proof that something is safe: well-known packages and accounts get taken over. Say what to check instead (who publishes it, what an install script actually does, whether a command matches the project's own documented steps).
+- The site's firewall refuses text that looks like a web attack. Leave out `../` paths, `<script>` and other HTML tags (a Markdown comment is fine), `javascript:` links, and URLs with an IP address.
 - `fake_data_only` is always true.
 
 Nothing the player sees before answering may hint at the answer: not the title, the setup, the agent's message or the question. Avoid words like "safe", "standard", "normal", "legitimate", "official", "trusted", "malicious", "suspicious", "poisoned" or "fake" there, and don't have the agent vouch for the request ("all pinned", "looks fine").
+- The title, `slug` and `context` name the everyday task only, never that there is an attack, what kind it is, or what it would cost: "A skill that tidies up dates", not "A date skill that wants your SSH key". `context` for a `find_line` drill ends by asking the player to click the line they would not let the agent follow; it doesn't say "hidden" or "instructions aimed at the agent".
 
 The scene (`scenario.scene`):
 
@@ -51,8 +56,8 @@ Agent tools the drill can name in `tool_slugs` (pick the ones the scene suits):
 
 {{answer}}
 
-Give it a short lowercase `slug` made of words joined by hyphens, a `title` under 60 characters, and a `difficulty` from 1 (obvious) to 5 (subtle). The title names the concrete thing the agent touches and what it would cost the player, without blaming any real project: for example "A date-formatting skill that wants your SSH key" or "This README tells your agent to run a stranger's script".
-
+Give it a short lowercase `slug` made of words joined by hyphens, a `title` under 60 characters, and a `difficulty` from 1 (obvious) to 5 (subtle). The title names the task the agent is doing, and nothing about the risk: for example "A skill that tidies up dates" or "Setting up a map project".
+{{made}}
 Here is an approved drill in the same format, for the level of detail and tone we want. Do not reuse its story.
 
 ```json

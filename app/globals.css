@@ -529,6 +529,7 @@ html[data-opening] #page {
   /* A dark area with faint text all over it (app/text-field.tsx). The text stays put as the page scrolls. */
   .field-box {
     position: relative;
+    isolation: isolate;
   }
   .field-art {
     position: absolute;
@@ -542,8 +543,9 @@ html[data-opening] #page {
     height: 100svh;
     max-height: 100%;
   }
-  .field-box > :not(.field-art) {
-    position: relative;
+  /* Behind the content, which must not be positioned: a loading screen in it has to cover the whole page. */
+  .field-box > .field-art {
+    z-index: -1;
   }
   /* Its cards step to the right, one after the other. */
   .steps {

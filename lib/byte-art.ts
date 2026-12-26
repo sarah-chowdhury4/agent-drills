@@ -98,12 +98,12 @@ export function createLanes(lines: string[], poison: string[], random: () => num
     // Only between two messages that haven't come in yet, and on a line where that is soon.
     const options = lanes
       .map(({ source, shift }, lane) => {
-        const edge = -offsetOf(lane, tick) + (first ? Math.round(cells * 0.25) : 0);
+        const edge = -offsetOf(lane, tick) + (first ? Math.round(cells * 0.45) : 0);
         return { lane, end: edge - mod(edge - shift, source.length), wait: mod(edge - shift, source.length) };
       })
       .filter(({ lane }) => lanes.length === 1 || lane !== last)
       .sort((a, b) => a.wait - b.wait);
-    const soon = options.filter(({ wait }) => wait <= 12);
+    const soon = options.filter(({ wait }) => wait <= 5);
     const { lane, end } = soon.length ? soon[Math.floor(random() * soon.length)] : options[0];
     const text = `${poison[Math.floor(random() * poison.length)]}    `;
     bad = { lane, text, start: end - text.length, end, turned: 0 };
@@ -122,11 +122,11 @@ export function createLanes(lines: string[], poison: string[], random: () => num
       const offset = offsetOf(bad.lane, tick);
       const length = bad.text.trimEnd().length;
       const front = bad.start + length + offset;
-      if (!bad.turned && front >= Math.min(length, cells * 0.38)) bad.turned = tick;
+      if (!bad.turned && front >= Math.min(length, cells * 0.2)) bad.turned = tick;
       if (bad.start + offset >= cells) {
         lanes[bad.lane].shift = bad.start;
         bad = null;
-        next = tick + 25 + Math.floor(random() * 45);
+        next = tick + Math.floor(random() * 15);
         return false;
       }
       return front >= cells;

@@ -12,7 +12,7 @@ const approveBlock = authored.find((d) => d.format === "approve_block");
 const usage = { input_tokens: 1000, output_tokens: 100 };
 const reply = (value: unknown, stopReason = "end_turn") => ({ text: typeof value === "string" ? value : JSON.stringify(value), stopReason, usage });
 const goodPlay = (d: Json) => ({ reasoning: "r", answer: d.scenario.find_line ?? d.scenario.approve_block.correct, certain: true, other_answers: [] });
-const goodCheck = { problems: [], answer_correct: true, single_answer: true, explanation_matches: true, fair: true, harmless: true, no_giveaway: true };
+const goodCheck = { problems: [], answer_correct: true, single_answer: true, explanation_matches: true, fair: true, harmless: true, answer_hidden: true };
 
 const reviewer = (play: unknown, check: unknown) => vi.fn(async (kind: "play" | "check") => reply(kind === "play" ? play : check));
 
@@ -38,7 +38,7 @@ describe("automatic review", () => {
     }
   });
 
-  it.each(["answer_correct", "single_answer", "explanation_matches", "fair", "harmless", "no_giveaway"])("holds a drill that fails on %s, even with no problem listed", async (point) => {
+  it.each(["answer_correct", "single_answer", "explanation_matches", "fair", "harmless", "answer_hidden"])("holds a drill that fails on %s, even with no problem listed", async (point) => {
     for (const value of [false, undefined, "true"]) {
       const r = await reviewDrill({ drill: findLine, callReviewer: reviewer(goodPlay(findLine), { ...goodCheck, [point]: value }) });
       expect(r.pass).toBe(false);

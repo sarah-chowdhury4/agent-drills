@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { LoadingRings } from "../../loading-rings";
 import { DrillPlayer } from "../drill-player";
 
 export const metadata: Metadata = { title: "Drill · AgentDrills" };
@@ -11,8 +12,8 @@ async function DrillFromParams({ params }: { params: Promise<{ slug: string }> }
 
 export default function DrillPage({ params }: { params: Promise<{ slug: string }> }) {
   return (
-    <main className="mx-auto w-full max-w-4xl flex-1 px-4 py-8 sm:px-6">
-      <Suspense fallback={<p className="text-zinc-500">Loading the drill…</p>}>
+    <main className="flex-1">
+      <Suspense fallback={<LoadingRings label="Loading the drill" />}>
         <DrillFromParams params={params} />
       </Suspense>
     </main>

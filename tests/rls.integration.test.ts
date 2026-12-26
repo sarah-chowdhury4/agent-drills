@@ -323,6 +323,66 @@ describe.skipIf(!url)("row level security (local stack)", () => {
     expect((await player.from("user_tools").select("tool_id")).data).toHaveLength(1);
   });
 
+  it("progress: solved out of the drills live now; solving twice counts once, an unpublished drill in neither number", async () => {
+    type P = { played: number; solved: number; total: number; next: string | null; by_difficulty: { level: string; total: number; solved: number }[] };
+    const { client: fresh } = await signedIn("progress");
+    const progress = async () => {
+      const res = await fresh.rpc("my_progress");
+      expect(res.error).toBeNull();
+      return res.data as P;
+    };
+    const live = async () => (await service.from("drills").select("id").eq("status", "approved").not("published_at", "is", null)).data!.length;
+    const published_at = new Date().toISOString();
+    const rows = [1, 3, 5].map((difficulty) => ({ slug: `progress-${difficulty}-${tag}`, title: `progress ${difficulty} ${tag}`, status: "approved", is_hero: false, difficulty, published_at, format: "find_line", scenario }));
+    const made = await service.from("drills").insert(rows).select("id, difficulty");
+    expect(made.error).toBeNull();
+    const [easy, medium, hard] = [1, 3, 5].map((n) => made.data!.find((d) => d.difficulty === n)!.id as number);
+    drillIds.push(easy, medium, hard);
+    expect((await service.from("drill_solutions").insert([easy, medium, hard].map((drill_id) => ({ drill_id, solution })))).error).toBeNull();
+    const answer = async (id: number, line: number) =>
+      expect((await fresh.rpc("submit_drill_answer", { p_drill_id: id, p_answer: { file: "README.md", line }, p_time_ms: 1000 })).error).toBeNull();
+
+    const start = await progress();
+    expect(start).toMatchObject({ played: 0, solved: 0, total: await live() });
+    expect(start.next).toBeTruthy();
+    expect(start.by_difficulty.map((d) => d.level)).toEqual(["easy", "medium", "hard"]);
+
+    await answer(easy, 2);
+    await answer(easy, 2); // solved twice
+    await answer(medium, 1); // tried, not solved; the hard one isn't played
+    const after = await progress();
+    expect(after).toMatchObject({ played: 2, solved: 1, total: await live() });
+    expect(after.by_difficulty.map((d) => d.solved)).toEqual([1, 0, 0]);
+    expect(after.by_difficulty.reduce((n, d) => n + d.total, 0)).toBe(after.total);
+
+    // Taken down either way: out of both numbers, and back when it is published again.
+    for (const down of [{ status: "draft" }, { published_at: null }]) {
+      expect((await service.from("drills").update(down).eq("id", easy)).error).toBeNull();
+      expect(await progress()).toMatchObject({ solved: 0, total: after.total - 1 });
+      expect((await service.from("drills").update({ status: "approved", published_at }).eq("id", easy)).error).toBeNull();
+    }
+    expect(await progress()).toMatchObject({ solved: 1, total: after.total });
+    expect((await anon.rpc("my_progress")).error).not.toBeNull();
+  });
+
+  it("progress: a year of answers per UTC day, first day to today, the player's own only", async () => {
+    const { client: fresh, id } = await signedIn("activity");
+    const midnight = new Date().setUTCHours(0, 0, 0, 0);
+    const at = (daysAgo: number, ms = 0) => new Date(midnight - daysAgo * 86_400_000 + ms).toISOString();
+    const DAY = 86_400_000;
+    const times = [at(0), at(0), at(1, DAY - 1), at(45, 3_600_000), at(200), at(200, DAY - 1), at(370), at(371, DAY - 1)];
+    const rows = times.map((created_at) => ({ user_id: id, drill_id: ids.approved, correct: false, time_ms: 1, created_at }));
+    expect((await service.from("attempts").insert(rows)).error).toBeNull();
+    const res = await fresh.rpc("my_progress");
+    expect(res.error).toBeNull();
+    // The last one is a moment too old; ids.approved isn't live (never published) and still counts.
+    expect((res.data as { days: unknown }).days).toEqual(
+      [[370, 1], [200, 2], [45, 1], [1, 1], [0, 2]].map(([ago, count]) => ({ day: at(ago).slice(0, 10), count })),
+    );
+    const theirs = await otherPlayer.rpc("my_progress");
+    expect((theirs.data as { days: { day: string }[] }).days.map((d) => d.day)).not.toContain(at(200).slice(0, 10));
+  });
+
   it("a player can't write attempts directly, so a score can't be faked", async () => {
     const insert = await player.from("attempts").insert({ drill_id: ids.hero, correct: true, time_ms: 1 });
     expect(insert.error).not.toBeNull();
@@ -464,6 +524,33 @@ describe.skipIf(!url)("row level security (local stack)", () => {
       expect((await editor.from("generate_runs").insert({ model_id: "x" })).error).not.toBeNull();
     } finally {
       await service.from("generate_runs").delete().eq("id", run.data!.id);
+    }
+  });
+  it("automatic publishing: only the job records a review; Unpublish hides a drill at once and keeps answers", async () => {
+    const drill = await service.from("drills").insert({ title: `auto ${tag}`, status: "approved", is_hero: false, format: "find_line", scenario, published_at: new Date().toISOString() }).select("id").single();
+    expect(drill.error).toBeNull();
+    const id = drill.data!.id as number;
+    try {
+      expect((await service.from("drill_solutions").insert({ drill_id: id, solution })).error).toBeNull();
+      expect((await service.from("drill_checks").insert({ drill_id: id, outcome: "held", reasons: [] })).error).not.toBeNull(); // held needs a reason
+      expect((await service.from("drill_checks").insert({ drill_id: id, outcome: "published" })).error).toBeNull();
+      expect((await editor.from("drill_checks").select("outcome").eq("drill_id", id)).data).toEqual([{ outcome: "published" }]);
+      expect((await player.from("drill_checks").select("outcome").eq("drill_id", id)).data).toEqual([]);
+      expect((await anon.from("drill_checks").select("outcome")).error).not.toBeNull();
+      expect((await editor.from("drill_checks").update({ outcome: "held", reasons: ["x"] }).eq("drill_id", id)).error).not.toBeNull();
+
+      const answer = () => player.rpc("submit_drill_answer", { p_drill_id: id, p_answer: { file: "README.md", line: 2 }, p_time_ms: 1000 });
+      expect((await answer()).error).toBeNull();
+      const unpublish = (c: Client) => c.from("drills").update({ status: "draft", published_at: null }).eq("id", id).eq("status", "approved").select("id");
+      expect((await unpublish(player)).data ?? []).toEqual([]);
+      expect((await player.from("drills").select("id").eq("id", id)).data).toHaveLength(1);
+      expect((await unpublish(editor)).data).toHaveLength(1);
+      expect((await player.from("drills").select("id").eq("id", id)).data).toEqual([]);
+      expect((await answer()).error).not.toBeNull();
+      expect((await player.from("attempts").select("id").eq("drill_id", id)).data).toHaveLength(1);
+      expect((await unpublish(editor)).data).toEqual([]); // a second click changes nothing
+    } finally {
+      await service.from("drills").delete().eq("id", id);
     }
   });
 });

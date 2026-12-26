@@ -7,6 +7,8 @@ import { CodeInput, codeFrom } from "@/app/code-input";
 import { announceAuthChange, useSession } from "@/lib/use-session";
 import { ChangePassword } from "./change-password";
 import { DeleteAccount } from "./delete-account";
+import { LoadingRings } from "../loading-rings";
+import { SplitPage } from "../split";
 
 /** Account settings: your email and verifying it, changing your password, and deleting your account. */
 export default function AccountPage() {
@@ -15,20 +17,20 @@ export default function AccountPage() {
   const [error, setError] = useState<string | null>(null);
 
   if (session.status === "loading") {
-    return <main className="mx-auto w-full max-w-lg px-6 py-16 text-sm text-zinc-500">Loading your account…</main>;
+    return <LoadingRings label="Loading your account" />;
   }
   if (session.status === "error") {
-    return <main className="mx-auto w-full max-w-lg px-6 py-16 text-sm text-red-700">{session.message}</main>;
+    return <main className="wrap clear pb-16 text-rose-700 dark:text-rose-400">{session.message}</main>;
   }
   if (session.status === "signed-out") {
     return (
-      <main className="mx-auto flex w-full max-w-lg flex-col gap-4 px-6 py-16">
-        <h1 className="text-2xl font-semibold">Account settings</h1>
-        <p className="text-sm">You&apos;re not signed in.</p>
-        <Link href="/sign-in" className="link self-start">
+      <SplitPage>
+        <h1 className="title-sm">Account settings</h1>
+        <p>You&apos;re not signed in.</p>
+        <Link href="/sign-in" className="link inline-flex min-h-11 items-center">
           Sign in
         </Link>
-      </main>
+      </SplitPage>
     );
   }
 
@@ -50,56 +52,60 @@ export default function AccountPage() {
   }
 
   return (
-    <main className="mx-auto flex w-full max-w-lg flex-col gap-8 px-6 py-16">
-      <h1 className="text-2xl font-semibold">Account settings</h1>
-      <dl className="grid grid-cols-[8rem_1fr] gap-x-4 gap-y-3 text-sm">
-        <dt className="text-zinc-500">Email</dt>
-        <dd className="break-all">{session.email}</dd>
-        <dt className="text-zinc-500">Email status</dt>
-        <dd>
-          {session.emailVerified ? (
-            <span className="text-green-800 dark:text-green-300">Verified</span>
-          ) : (
-            <span className="text-amber-800 dark:text-amber-300">Not verified yet</span>
-          )}
-        </dd>
-        <dt className="text-zinc-500">Role</dt>
-        <dd>{session.role === "editor" ? "Editor" : "Player"}</dd>
-      </dl>
+    <main className="sheet flex-1">
+      <div className="sheet-side">
+        <h1 className="title-sm">Account settings</h1>
+      </div>
+      <div className="flex max-w-xl flex-col gap-10 min-[861px]:pt-2">
+        <dl className="grid grid-cols-[8rem_1fr] gap-x-4 gap-y-3">
+          <dt className="text-muted">Email</dt>
+          <dd className="break-all">{session.email}</dd>
+          <dt className="text-muted">Email status</dt>
+          <dd>
+            {session.emailVerified ? (
+              <span className="text-go">Verified</span>
+            ) : (
+              <span className="font-medium">Not verified yet</span>
+            )}
+          </dd>
+          <dt className="text-muted">Role</dt>
+          <dd>{session.role === "editor" ? "Editor" : "Player"}</dd>
+        </dl>
 
-      {!session.emailVerified && (
-        <section className="flex flex-col gap-3 rounded-md border border-amber-300 bg-amber-50 p-4 text-sm dark:border-amber-800 dark:bg-amber-950">
-          <p>
-            Verify your email so we know this address is yours. We&apos;ll send a 6-digit code to <strong>{session.email}</strong>.
-          </p>
-          <button
-            type="button"
-            disabled={sent === "sending"}
-            onClick={() => sendCode(session.email)}
-            className="btn self-start px-3 py-1.5"
-          >
-            {sent === "sending" ? "Sending…" : sent === "sent" ? "Send it again" : "Send a code"}
-          </button>
-          {sent === "sent" && (
-            <form onSubmit={(event) => verify(event, session.email)} className="flex flex-col items-start gap-3">
-              <p>Sent. It can take a minute to arrive; check spam if you don&apos;t see it.</p>
-              <CodeInput />
-              <button type="submit" className="btn px-3 py-1.5">
-                Verify email
-              </button>
-            </form>
-          )}
-          {error && (
-            <p role="alert" className="text-red-800 dark:text-red-300">
-              {error}
+        {!session.emailVerified && (
+          <section className="flex flex-col gap-3 rounded-md border border-line bg-paper p-5">
+            <p>
+              Verify your email so we know this address is yours. We&apos;ll send a 6-digit code to <strong>{session.email}</strong>.
             </p>
-          )}
-        </section>
-      )}
+            <button
+              type="button"
+              disabled={sent === "sending"}
+              onClick={() => sendCode(session.email)}
+              className="btn btn-sm self-start"
+            >
+              {sent === "sending" ? "Sending…" : sent === "sent" ? "Send it again" : "Send a code"}
+            </button>
+            {sent === "sent" && (
+              <form onSubmit={(event) => verify(event, session.email)} className="flex flex-col items-start gap-3">
+                <p>Sent. It can take a minute to arrive; check spam if you don&apos;t see it.</p>
+                <CodeInput />
+                <button type="submit" className="btn btn-sm">
+                  Verify email
+                </button>
+              </form>
+            )}
+            {error && (
+              <p role="alert" className="text-rose-700 dark:text-rose-400">
+                {error}
+              </p>
+            )}
+          </section>
+        )}
 
-      <ChangePassword />
+        <ChangePassword />
 
-      {session.role !== "editor" && <DeleteAccount userId={session.userId} email={session.email} />}
+        {session.role !== "editor" && <DeleteAccount userId={session.userId} email={session.email} />}
+      </div>
     </main>
   );
 }

@@ -5,17 +5,18 @@ import { useEffect, useState } from "react";
 import { backend } from "@/lib/backend";
 import { DRILL_COLUMNS, type Drill } from "@/lib/drills";
 import { useSession } from "@/lib/use-session";
+import { LoadingRings } from "../loading-rings";
 import { BasedOn } from "./based-on";
 import { SceneRound } from "./scene-round";
 
-type Props = { slug: string; onFinished?: () => void } | { hero: true };
+/** intro: what the study shows above the drill. */
+type Props = { slug: string; intro?: React.ReactNode; onFinished?: () => void } | { hero: true };
 
 type Load =
   | { status: "loading" }
   | { status: "ready"; drill: Drill }
   | { status: "not-found" }
   | { status: "error" };
-
 
 export function DrillPlayer(props: Props) {
   const session = useSession();
@@ -44,24 +45,24 @@ export function DrillPlayer(props: Props) {
     // Reload when someone signs in or out: what they may see changes.
   }, [key, session.status]);
 
-  if (load.status === "loading") return <p className="text-zinc-500">Loading the drill…</p>;
+  if (load.status === "loading") return <LoadingRings label="Loading the drill" />;
   if (load.status === "error") {
     return (
-      <p role="alert" className="text-rose-700 dark:text-rose-400">
+      <p role="alert" className="wrap clear pb-16 text-rose-700 dark:text-rose-400">
         We couldn&apos;t load this drill. Check your connection and reload the page.
       </p>
     );
   }
   if (load.status === "not-found") {
     return (
-      <div className="space-y-3">
-        <h1 className="text-2xl font-semibold">Drill not found</h1>
-        <p className="text-zinc-600 dark:text-zinc-400">
+      <div className="wrap clear space-y-4 pb-16">
+        <h1 className="title-sm">Drill not found</h1>
+        <p className="text-muted">
           {session.status === "signed-in"
             ? "This drill doesn't exist or isn't published yet."
             : "Sign in to play this drill. Without an account you can play the sample drill."}
         </p>
-        <div className="flex gap-3">
+        <div className="flex flex-wrap gap-x-5 gap-y-3">
           <Link href="/try" className="link">Play the sample drill</Link>
           {session.status !== "signed-in" && <Link href="/sign-in" className="link">Sign in</Link>}
         </div>
@@ -70,8 +71,8 @@ export function DrillPlayer(props: Props) {
   }
   return (
     <>
-      <SceneRound key={load.drill.id} drill={load.drill} auth={session.status} onFinished={"slug" in props ? props.onFinished : undefined} />
-      {load.drill.news_topic && <BasedOn topic={load.drill.news_topic} className="mt-6 border-t border-zinc-200 pt-4 dark:border-zinc-800" />}
+      <SceneRound key={load.drill.id} drill={load.drill} auth={session.status} {...("slug" in props ? { intro: props.intro, onFinished: props.onFinished } : {})} />
+      {load.drill.news_topic && <BasedOn topic={load.drill.news_topic} className="border-t border-line px-(--side) py-6" />}
     </>
   );
 }

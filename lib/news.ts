@@ -1,4 +1,4 @@
-// The news feed: articles grouped by incident, used by the drills page and /feed.xml.
+// The news feed: articles grouped by incident, used by /threats and /feed.xml.
 
 export type NewsItem = {
   id: number;

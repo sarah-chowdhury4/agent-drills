@@ -67,7 +67,7 @@ Play: the desktop shows the setup and an app with a notification → the player 
 **Progression loop (weeks):**
 
 - **Weekly drop:** "This week's biggest threats", fresh drills every Monday from the weekly job.
-- **Visible progress:** the monthly line ("This month: 9 of 12 threats solved"), solved counts by difficulty (LeetCode style), an activity grid, and mastery per attack type (from the ATLAS tags) with "your weakest area" suggesting the next drill.
+- **Visible progress:** the monthly line ("This month: 9 of 12 threats solved"), solved counts by difficulty (LeetCode style), a year of activity (one square per day, with a plain streak number, no reminders and no penalty for a missed day), and mastery per attack type (from the ATLAS tags) with "your weakest area" suggesting the next drill.
 - **Pre/post test:** the start and end of a learner's journey, showing their improvement.
 
 **Onboarding (first visit):** play one drill as a guest → see the debrief → "Sign in to save your progress and see your blind spots" → pick your role ("I work in security" / "I build software" / "I'm new to coding agents") and your tools → the pre-test (needed for the study anyway) sets the starting difficulty, so experts skip the easy drills. No one is shown a beginner label.
@@ -99,7 +99,8 @@ Points and badges aren't the game; the drill is. What makes it fun:
 
 - **Briefing and "Read more"** are new drill fields. The model writes the briefing and "why it works" in our own words, with no links (the safety rules keep model-written links out). "Read more" links come only from trusted data: the advisory's own URL (from ingest), the MITRE ATLAS technique page, the CWE page, and a hand-checked list of explainers per attack type in `data/`.
 - **Titles** follow the title rule in the decisions below.
-- **Feed** groups drills into "This week's biggest threats" and earlier weeks.
+- **Solved out of live** ("3 of 6 drills solved", with a 1 or 0 for each drill) shows on the profile, with a bar per difficulty. The home page shows this month's drills the same way, and the drills page counts the open tab. Live means published (automatically or by an editor); the numbers come from the database each time.
+- **Drills page** has two tabs, This Week and Past Drills (grouped by week). The news feed has its own page at `/threats` with the same tabs, This Week and Past Threats.
 
 ## 6D check (Dec 16)
 
@@ -136,3 +137,6 @@ Open problems found by checking D1–D5 against the app and data as they stand. 
 | Dec 24 | **The interface never points at an answer.** The answers to a drill or question share one button style and are all available from the start. Indigo means clickable; nothing else is indigo. |
 | Dec 24 | **The study has a switch.** Editors open and close it; people part-way through get 24 more hours. |
 | Dec 24 | **Study drills: attack, safe, attack** (`readme-setup-script`, `repo-setup-script`, `agents-md-pull-request`). The first two are the same situation, once dangerous and once fine. The public sample drill left the study because guests can play it first without a trace. Question order is shuffled per person and per test. |
+| Dec 25 | **New drills publish themselves.** A draft goes live once it passes the code checks and a second AI review that plays it without the answer. Drills are checked automatically, not approved by a person, and can be withdrawn at `/editor`. |
+| Dec 25 | **"Bitstream" design.** Text turns into bytes, then bits, on its way into the agent: now and then one line turns red, and the agent's eyes turn to crosses while it arrives. Files are on the right, everything else on the left, in drills and study questions alike. Solid red marks only the poisoned line, after an answer; a red tint marks whichever line is pointed at or picked. Checkered buttons and underlined text are clickable. Replaces "Indigo means clickable" (Dec 24); the rest of that decision stands. |
+| Dec 25 | **Split-screen layout.** The menu floats over the page in a dark bar with the count of solved drills. Home, drills, study questions and the profile are two halves: words and buttons on a light left half, files or a drawing on a dark right half. The drills list is rows under a dark bar per week, with "This week" and "Past drills" as before. Threats, and "This week" on the home page, sit on a dark area made of text. Every study step starts at the top of the page. |

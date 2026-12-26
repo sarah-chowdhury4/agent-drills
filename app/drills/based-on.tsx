@@ -23,8 +23,8 @@ export function BasedOn({ topic, className = "" }: { topic: string; className?: 
 
   if (!story) return null;
   return (
-    <p className={`text-sm leading-6 text-zinc-600 dark:text-zinc-400 ${className}`}>
-      <span className="font-medium text-zinc-800 dark:text-zinc-200">Based on a real incident:</span> {story.summary} Reported by{" "}
+    <p className={`text-sm leading-6 text-muted ${className}`}>
+      <span className="font-medium text-foreground">Based on a real incident:</span> {story.summary} Reported by{" "}
       {story.reports.map((r, i) => (
         <span key={r.id}>
           {i > 0 && ", "}

@@ -1,19 +1,21 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
+import { LoadingRings } from "../loading-rings";
 import { DrillList } from "./drill-list";
-import { ThreatFeed } from "./threat-feed";
 
 export const metadata: Metadata = { title: "Drills · AgentDrills" };
 
 export default function DrillsPage() {
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 sm:px-6">
-      <h1 className="mb-6 text-2xl font-semibold">Drills</h1>
-      <div className="space-y-10">
-        <ThreatFeed />
-        <section aria-label="Drills">
-          <DrillList />
-        </section>
+    <main className="sheet flex-1">
+      <div className="sheet-side">
+        <h1 className="title">Drills</h1>
+        <p className="max-w-[34ch] text-lg text-muted">Each one is something your agent was handed. Some of it is poisoned, and some of it is fine.</p>
       </div>
+      {/* The list reads the chosen tab from the address, which only the browser knows. */}
+      <Suspense fallback={<LoadingRings label="Loading drills" />}>
+        <DrillList />
+      </Suspense>
     </main>
   );
 }

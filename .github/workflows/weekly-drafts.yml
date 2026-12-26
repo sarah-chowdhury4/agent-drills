@@ -1,14 +1,16 @@
 name: Weekly drafts
 
 # Every Monday: fetch new advisories (npm run ingest), then draft up to a few drills from them with
-# Claude on Amazon Bedrock (npm run generate). Drafts wait at /editor for a person to approve.
+# Claude on Amazon Bedrock (npm run generate). Each draft then gets a second AI review: a pass
+# is published at once, anything else waits at /editor. An editor can unpublish a drill there.
 # Amplify Gen 3 has no scheduler of its own, so the schedule lives here.
 #
 # Off until the repository has these settings (Settings > Secrets and variables > Actions > Variables):
 #   AWS_ROLE_ARN          an IAM role this workflow assumes through GitHub's OIDC token (see README)
 #   AMPLIFY_BACKEND_URL   the backend of the environment to write to
 #   BEDROCK_MODEL_ID      e.g. us.anthropic.claude-opus-4-6-v1
-# Optional variables: GENERATE_MAX_DRAFTS, GENERATE_MAX_COST_USD, AWS_REGION.
+# Optional variables: GENERATE_MAX_DRAFTS, GENERATE_MAX_COST_USD, AWS_REGION, and
+# GENERATE_AUTO_PUBLISH (set it to false to keep every draft at /editor for a person to approve).
 
 on:
   schedule:
@@ -38,6 +40,7 @@ jobs:
       BEDROCK_MODEL_ID: ${{ vars.BEDROCK_MODEL_ID }}
       GENERATE_MAX_DRAFTS: ${{ inputs.max || vars.GENERATE_MAX_DRAFTS || '3' }}
       GENERATE_MAX_COST_USD: ${{ vars.GENERATE_MAX_COST_USD || '1' }}
+      GENERATE_AUTO_PUBLISH: ${{ vars.GENERATE_AUTO_PUBLISH || 'true' }}
     steps:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
         with:

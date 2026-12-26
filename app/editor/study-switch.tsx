@@ -49,7 +49,7 @@ export function StudySwitch() {
   }
 
   return (
-    <section aria-labelledby="study-switch" className="mb-8 space-y-3 rounded-lg border border-zinc-300 p-4 dark:border-zinc-700">
+    <section aria-labelledby="study-switch" className="mb-8 space-y-3 rounded-lg border border-line bg-paper p-4">
       <h2 id="study-switch" className="font-semibold">
         Study: {loaded === "error" ? "unknown" : loaded.status.open ? "open" : "closed"}
       </h2>
@@ -57,7 +57,7 @@ export function StudySwitch() {
         <p role="alert" className="text-sm text-rose-700 dark:text-rose-400">We couldn&apos;t read the study&apos;s state. Reload the page.</p>
       ) : (
         <>
-          <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          <p className="text-sm text-muted">
             {loaded.joined} joined, {loaded.finished} finished.{" "}
             {loaded.status.open
               ? loaded.status.closes_at
@@ -79,7 +79,7 @@ export function StudySwitch() {
                   type="datetime-local"
                   value={closesAt}
                   onChange={(e) => setClosesAt(e.target.value)}
-                  className="rounded-md border border-zinc-300 bg-white px-3 py-2 dark:border-zinc-700 dark:bg-zinc-900"
+                  className="field"
                 />
               </label>
               <button type="button" disabled={busy} onClick={() => set(true)} className="btn">

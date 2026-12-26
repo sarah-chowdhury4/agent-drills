@@ -1,142 +1,121 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
 import { ATTACKS } from "@/lib/attacks.mjs";
-import { backend } from "@/lib/backend";
-import { activityGrid, monthLine, type Progress } from "@/lib/progress";
-import { useSession } from "@/lib/use-session";
+import { monthLine, type Progress } from "@/lib/progress";
+import { useProgress } from "@/lib/use-progress";
+import { Bits } from "../bits";
+import { LoadingRings } from "../loading-rings";
+import { SplitPage } from "../split";
+import { ActivityHeatmap } from "./activity-heatmap";
 
-type Load = { status: "loading" } | { status: "error" } | { status: "ready"; progress: Progress; today: Date };
+const LEVELS = { easy: "Easy", medium: "Medium", hard: "Hard" };
 
-/** Your progress: the monthly line, solved counts, an activity grid and mastery by attack type. */
+/** Your progress: the monthly line, drills solved out of drills live, a year of activity, and results by attack type and difficulty. */
 export function ProgressView() {
-  const session = useSession();
-  const [load, setLoad] = useState<Load>({ status: "loading" });
+  const load = useProgress();
 
-  useEffect(() => {
-    if (session.status !== "signed-in") return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const { data, error } = await backend().rpc("my_progress");
-        if (cancelled) return;
-        if (error || !data) setLoad({ status: "error" });
-        else setLoad({ status: "ready", progress: data as Progress, today: new Date() });
-      } catch {
-        if (!cancelled) setLoad({ status: "error" });
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [session.status]);
-
-  if (session.status === "loading" || (session.status === "signed-in" && load.status === "loading")) {
-    return <p className="text-zinc-500">Loading your progress…</p>;
-  }
-  if (session.status === "signed-out") {
+  if (load.status === "loading") return <LoadingRings label="Loading your progress" />;
+  if (load.status === "signed-out") {
     return (
-      <div className="space-y-3">
-        <h1 className="text-2xl font-semibold">Your profile</h1>
-        <p>Sign in to save your answers and see which attacks you spot and which you miss.</p>
-        <Link href="/sign-in?next=/profile" className="btn inline-block px-4 py-2">
+      <SplitPage>
+        <h1 className="title">Your profile</h1>
+        <p className="max-w-[46ch] text-lg text-muted">Sign in to save your answers and see which attacks you spot and which you miss.</p>
+        <Link href="/sign-in?next=/profile" className="btn">
           Sign in
         </Link>
-      </div>
+      </SplitPage>
     );
   }
-  if (session.status === "error" || load.status === "error") {
+  if (load.status === "error") {
     return (
-      <p role="alert" className="text-rose-700 dark:text-rose-400">
-        We couldn&apos;t load your progress. Check your connection and reload the page.
-      </p>
+      <main className="flex-1">
+        <p role="alert" className="wrap clear pb-16 text-rose-700 dark:text-rose-400">
+          We couldn&apos;t load your progress. Check your connection and reload the page.
+        </p>
+      </main>
     );
   }
-  if (load.status !== "ready") return null;
-
   const { progress: p, today } = load;
-  const weeks = activityGrid(p.days, today);
   const byAttack = new Map(p.by_attack.map((a) => [a.attack, a]));
-  const total = p.days.reduce((n, d) => n + d.count, 0);
 
   return (
-    <div className="space-y-8">
-      <header className="space-y-2">
-        <h1 className="text-2xl font-semibold">Your profile</h1>
-        <p className="text-lg">{monthLine(p.month)}</p>
-        <p className="text-sm">
-          <Link href="/tools" className="link">Your tools</Link>: drills about them come first in the list.
-        </p>
-      </header>
+    <main className="flex-1">
+      <div className="split">
+        <header className="split-text">
+          <h1 className="title">Your profile</h1>
+          <p className="text-lg text-muted">{monthLine(p.month)}</p>
+          {p.played > 0 && (
+            <p className="text-lg text-muted">
+              You&apos;ve played {p.played} {p.played === 1 ? "drill" : "drills"} and got {p.first_try} right on the first try.
+            </p>
+          )}
+          {p.next && (
+            <Link href={`/drills/${p.next}`} className="btn">
+              {p.played === 0 ? "Play your first drill" : "Play the next drill"}
+            </Link>
+          )}
+          <p className="text-muted">
+            <Link href="/tools" className="link">Your tools</Link>: drills about them come first in the list.
+          </p>
+        </header>
+        <Solved progress={p} />
+      </div>
 
-      {p.played === 0 ? (
-        <div className="space-y-3 rounded-lg border border-zinc-300 p-4 dark:border-zinc-700">
-          <p>You haven&apos;t played a drill yet. Your solved drills, activity and the attacks you spot will show up here.</p>
-          <Link href="/drills" className="btn inline-block px-4 py-2">
-            Play a drill
-          </Link>
+      <div className="wrap space-y-16 py-16">
+        <ActivityHeatmap days={p.days} today={today} isNew={p.played === 0 && p.days.length === 0} />
+
+        <div className="grid gap-x-[clamp(28px,6vw,90px)] gap-y-12 min-[861px]:grid-cols-2">
+          <Bars
+            id="mastery"
+            title="Attacks you can spot"
+            rows={Object.entries(ATTACKS).map(([id, a]) => {
+              const s = byAttack.get(id);
+              return { name: a.name.charAt(0).toUpperCase() + a.name.slice(1), solved: s?.solved ?? 0, of: s?.played ?? 0, none: "Not practised yet" };
+            })}
+          />
+          {p.by_difficulty.length > 0 && (
+            <Bars id="difficulty" title="By difficulty" rows={p.by_difficulty.map((d) => ({ name: LEVELS[d.level], solved: d.solved, of: d.total, none: "None yet" }))} />
+          )}
         </div>
-      ) : (
-        <dl className="grid grid-cols-3 gap-3 text-center">
-          {[
-            ["Drills played", p.played],
-            ["Solved", p.solved],
-            ["Right on the first try", p.first_try],
-          ].map(([label, n]) => (
-            <div key={label} className="rounded-lg border border-zinc-300 p-3 dark:border-zinc-700">
-              <dd className="text-2xl font-semibold">{n}</dd>
-              <dt className="text-xs text-zinc-500">{label}</dt>
-            </div>
-          ))}
-        </dl>
-      )}
+      </div>
+    </main>
+  );
+}
 
-      <section className="space-y-2" aria-labelledby="activity">
-        <h2 id="activity" className="font-semibold">Activity, last {weeks.length} weeks</h2>
-        <div className="flex gap-1" role="img" aria-label={`${total} answers in the last ${weeks.length} weeks`}>
-          {weeks.map((week, w) => (
-            <div key={w} className="flex flex-col gap-1">
-              {week.map((d, i) => (
-                <span
-                  key={i}
-                  title={d ? `${d.day}: ${d.count} answer${d.count === 1 ? "" : "s"}` : undefined}
-                  className={`h-3 w-3 rounded-sm ${
-                    !d
-                      ? "bg-transparent"
-                      : d.count === 0
-                        ? "bg-zinc-200 dark:bg-zinc-800"
-                        : d.count < 3
-                          ? "bg-emerald-300 dark:bg-emerald-800"
-                          : "bg-emerald-600 dark:bg-emerald-500"
-                  }`}
-                />
-              ))}
-            </div>
-          ))}
-        </div>
-      </section>
+/** Solved out of the drills live now, as a number and in binary. */
+function Solved({ progress: { solved, total } }: { progress: Progress }) {
+  return (
+    <section aria-label="Drills solved" className="split-art dk grid content-center gap-6 px-[clamp(20px,5vw,70px)] py-11">
+      <p className="text-[clamp(84px,11vw,156px)] font-medium leading-[0.9] tracking-[-0.06em]">
+        {solved}
+        <span aria-hidden="true">/</span>
+        <span className="sr-only"> of </span>
+        {total}
+      </p>
+      <Bits solved={solved} total={total} />
+      <p className="cap">Drills solved</p>
+    </section>
+  );
+}
 
-      <section className="space-y-3" aria-labelledby="mastery">
-        <h2 id="mastery" className="font-semibold">Attacks you can spot</h2>
-        <ul className="space-y-3">
-          {Object.entries(ATTACKS).map(([id, a]) => {
-            const s = byAttack.get(id);
-            const share = s && s.played ? s.solved / s.played : 0;
-            return (
-              <li key={id} className="space-y-1">
-                <div className="flex justify-between gap-3 text-sm">
-                  <span className="font-medium">{a.name.charAt(0).toUpperCase() + a.name.slice(1)}</span>
-                  <span className="text-zinc-500">{s ? `${s.solved} of ${s.played} solved` : "Not practised yet"}</span>
-                </div>
-                <div className="h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-zinc-800" aria-hidden="true">
-                  <div className="h-full rounded-full bg-emerald-600 dark:bg-emerald-500" style={{ width: `${Math.round(share * 100)}%` }} />
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      </section>
-    </div>
+function Bars({ id, title, rows }: { id: string; title: string; rows: { name: string; solved: number; of: number; none: string }[] }) {
+  return (
+    <section className="space-y-5" aria-labelledby={id}>
+      <h2 id={id} className="heading">{title}</h2>
+      <ul className="space-y-4">
+        {rows.map(({ name, solved, of, none }) => (
+          <li key={name} className="space-y-1.5">
+            <div className="flex flex-wrap justify-between gap-x-3">
+              <span className="font-medium">{name}</span>
+              <span className="text-muted">{of ? `${solved} of ${of} solved` : none}</span>
+            </div>
+            <div className="h-3 overflow-hidden rounded-[3px] bg-(--heat-0)" aria-hidden="true">
+              <div className="h-full animate-[fill_700ms_ease-out] bg-go" style={{ width: `${of ? Math.round((solved / of) * 100) : 0}%` }} />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </section>
   );
 }

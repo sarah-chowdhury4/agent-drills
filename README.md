@@ -116,7 +116,11 @@ npm run generate -- --from news     # only from news stories (npm run news colle
 npm run generate -- --dry-run      # call Bedrock and print the drafts, save nothing
 ```
 
-The job sends Claude our one-line summary of an advisory (never the advisory's own text), asks for a drill in the format of `schemas/drill.schema.json`, and checks the reply: example.com addresses only, nothing that looks like a real key, no real package names, no working attack commands, a valid answer. A draft that fails gets one retry; a second failure is logged and never saved. Drafts wait at `/editor`, where an editor previews, edits, approves or rejects them. Each run logs its token counts and an estimated cost, and stops starting new drafts once it passes `GENERATE_MAX_COST_USD` (default $1).
+The job sends Claude our one-line summary of an advisory (never the advisory's own text), asks for a drill in the format of `schemas/drill.schema.json`, and checks the reply: example.com addresses only, nothing that looks like a real key, no real package names, no working attack commands, a valid answer. A draft that fails gets one retry; a second failure is logged and never saved. Each run logs its token counts and an estimated cost, and stops starting new drafts once it passes `GENERATE_MAX_COST_USD` (default $1).
+
+**Drills are published automatically, with no person reading them first.** A draft that passes those checks gets a second AI review ([prompts/review-drill.md](prompts/review-drill.md)): it plays the drill without being told the answer, and the code compares the two; then it checks that the explanation matches the files, that only one answer can be defended, and that the wording is fair to any product named. A drill that passes goes live at once. Anything else, including a review that couldn't run, stays a draft at `/editor` with the reason. The reviewer is the same kind of model as the writer, so it can miss a mistake: `/editor` lists every automatically published drill with an **Unpublish** button, which takes it away from players at once and keeps their answers.
+
+To approve every drill by hand instead, set `GENERATE_AUTO_PUBLISH=false` (in `.env`, or as a repository variable for the weekly workflow).
 
 It needs AWS credentials that may call Bedrock (`bedrock:InvokeModel`), access to the model in your AWS account, and the model's inference profile ID in `.env`:
 
@@ -131,7 +135,7 @@ The workflow in `.github/workflows/weekly-drafts.yml` runs ingest and generate e
 
 ### Collect the daily news (optional)
 
-`npm run news` reads the security news sites and research blogs in [data/news-sources.json](data/news-sources.json), keeps articles about attacks on AI coding agents and their tools, and shows them on `/drills` as "This week's biggest threats" and at `/feed.xml` as an RSS feed. A keyword filter drops most articles; Claude on Bedrock checks the rest, writes a one-line summary in its own words, and groups articles about the same incident. Sources without a feed are read through [r.jina.ai](https://r.jina.ai). Only headlines, links, dates and the summaries are stored.
+`npm run news` reads the security news sites and research blogs in [data/news-sources.json](data/news-sources.json), keeps articles about attacks on AI coding agents and their tools, and shows them on `/threats` (This Week and Past Threats) and at `/feed.xml` as an RSS feed. A keyword filter drops most articles; Claude on Bedrock checks the rest, writes a one-line summary in its own words, and groups articles about the same incident. Sources without a feed are read through [r.jina.ai](https://r.jina.ai). Only headlines, links, dates and the summaries are stored.
 
 ```bash
 npm run news -- --dry-run      # fetch and filter only; prints the articles Claude would check

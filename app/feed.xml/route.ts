@@ -1,4 +1,4 @@
-// /feed.xml: this week's biggest threats as an RSS feed anyone can subscribe to. One entry per
+// /feed.xml: the last 30 days of threats as an RSS feed anyone can subscribe to. One entry per
 // incident (articles about the same incident are grouped), linking to the first report and naming
 // every source that covered it. Reads with the publishable key, so it sees exactly what a guest sees.
 import { cacheLife } from "next/cache";
@@ -54,7 +54,7 @@ export async function GET(request: Request) {
 <rss version="2.0" xmlns:atom="http://www.w3.org/2005/Atom">
   <channel>
     <title>AgentDrills: threats to AI coding agents</title>
-    <link>${xml(origin)}/drills</link>
+    <link>${xml(origin)}/threats</link>
     <atom:link href="${xml(origin)}/feed.xml" rel="self" type="application/rss+xml"/>
     <description>Attacks on AI coding agents and the tools they use, collected every day from security news sites and research blogs and grouped by incident.</description>
     <language>en</language>

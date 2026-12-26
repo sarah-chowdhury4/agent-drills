@@ -3,11 +3,14 @@
 import { useEffect, useState } from "react";
 import { backend, ensureProfile } from "./backend";
 
-/** Fired after sign-in or sign-out so every useSession() reloads the session. */
+/** Fired after sign-in or sign-out so every useSession() reloads the session, in this tab and the others. */
 export const AUTH_CHANGED = "agentdrills:auth-changed";
 
 export function announceAuthChange() {
   window.dispatchEvent(new Event(AUTH_CHANGED));
+  const others = new BroadcastChannel(AUTH_CHANGED);
+  others.postMessage(null);
+  others.close();
 }
 
 export type SessionState =
@@ -38,7 +41,9 @@ export function useSession(): SessionState {
             status: "signed-in",
             userId: user.id,
             email: user.email ?? "",
-            emailVerified: Boolean(user.emailVerified),
+            // Missing when the session check failed and the library fell back to the stored token:
+            // only an address the server says is unverified counts as unverified.
+            emailVerified: user.emailVerified !== false,
             role: profile.role,
           });
       } catch {
@@ -47,9 +52,12 @@ export function useSession(): SessionState {
     };
     load();
     window.addEventListener(AUTH_CHANGED, load);
+    const otherTabs = new BroadcastChannel(AUTH_CHANGED);
+    otherTabs.onmessage = load;
     return () => {
       cancelled = true;
       window.removeEventListener(AUTH_CHANGED, load);
+      otherTabs.close();
     };
   }, []);
 

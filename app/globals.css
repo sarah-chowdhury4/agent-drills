@@ -1,45 +1,267 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* .dk is a dark panel: it has the dark colours in light mode too, and so does everything inside it. */
+@custom-variant dark {
+  @media (prefers-color-scheme: dark) {
+    @slot;
+  }
+  &:where(.dk, .dk *) {
+    @slot;
+  }
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+:root {
+  color-scheme: light dark;
+  --background: #eef2f5;
+  --foreground: #101f2b;
+  --paper: #ffffff;
+  --muted: #4b5d6b;
+  --line: #cbd6de;
+  --edge: #6d808e;
+  --wash: #dde6ec;
+  --deep: #101f2b;
+  --red: #c8102e;
+  --red-ink: #ffffff;
+  --go: #0b6b57;
+  --focus: #0b57c2;
+  --dither: #000000;
+  --dither-2: #6f8391;
+  --bar: #101f2b;
+  --gut: clamp(20px, 6vw, 80px);
+  --side: max(var(--gut), (100vw - 1440px) / 2);
+  --clear: 176px;
+  --heat-0: #d7e0e6;
+  --heat-1: #7fc4b4;
+  --heat-2: #3d9c88;
+  --heat-3: #0b6b57;
+  --heat-4: #06382e;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+    --deep: #060e14;
+    --bar: #1a2c39;
+  }
+}
+@media (min-width: 861px) {
+  :root {
+    --clear: 150px;
+  }
+}
+
+:root,
+.dk {
+  @variant dark {
+    --background: #0d1821;
+    --foreground: #ecf2f6;
+    --paper: #172631;
+    --muted: #a9bac6;
+    --line: #2e4251;
+    --edge: #7e94a3;
+    --wash: #22343f;
+    --red: #ff6b7f;
+    --red-ink: #0d1821;
+    --go: #4fd0b2;
+    --focus: #8fc4ff;
+    --dither: #ffffff;
+    --dither-2: #5f7482;
+    --heat-0: #263945;
+    --heat-1: #1d5f53;
+    --heat-2: #2f9581;
+    --heat-3: #5fdcbf;
+    --heat-4: #d3fbf1;
+  }
+}
+.dk {
+  --background: var(--deep);
+}
+
+/* The ramps keep Tailwind's names, so every page follows the palette: zinc is the blue-grey of the
+   page, emerald is progress, rose is danger. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-paper: var(--paper);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-edge: var(--edge);
+  --color-wash: var(--wash);
+  --color-red: var(--red);
+  --color-go: var(--go);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+}
+
+@theme {
+  --color-zinc-50: #f5f8fa;
+  --color-zinc-100: #eef2f5;
+  --color-zinc-200: #d7e0e6;
+  --color-zinc-300: #cbd6de;
+  --color-zinc-400: #a9bac6;
+  --color-zinc-500: #566977;
+  --color-zinc-600: #4b5d6b;
+  --color-zinc-700: #334756;
+  --color-zinc-800: #263945;
+  --color-zinc-900: #172631;
+  --color-zinc-950: #0d1821;
+  --color-emerald-50: #e4f4f0;
+  --color-emerald-100: #cdebe4;
+  --color-emerald-200: #a9e6d7;
+  --color-emerald-400: #4fd0b2;
+  --color-emerald-500: #4fd0b2;
+  --color-emerald-600: #0b6b57;
+  --color-emerald-700: #0b6b57;
+  --color-emerald-900: #06382e;
+  --color-emerald-950: #0c332c;
+  --color-rose-50: #fdecee;
+  --color-rose-200: #ffc9d0;
+  --color-rose-300: #ff9aa8;
+  --color-rose-400: #ff8a9a;
+  --color-rose-500: #ff6b7f;
+  --color-rose-600: #c8102e;
+  --color-rose-700: #b50e29;
+  --color-rose-800: #930b21;
+  --color-rose-900: #6f0819;
+  --color-rose-950: #45101b;
+}
+
+html {
+  scroll-padding-top: 12px;
+}
+@media (min-width: 861px) {
+  html {
+    scroll-padding-top: 120px;
   }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), system-ui, sans-serif;
+  overflow-x: clip;
 }
 
 @keyframes fade-in {
   from {
     opacity: 0;
-    transform: translateY(4px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
+    transform: translateY(8px);
   }
 }
 
-/* One colour means "you can click this" (indigo). Black, grey, green, amber and red never do.
-   Buttons that are answers to a drill or a study question all use .btn, so neither looks like the
-   right one: never give one answer a different style from the other. */
+/* Changes the eye's shape, not its scale: browsers squash a scaled eye as a picture, with jagged edges. */
+@keyframes blink {
+  94%,
+  100% {
+    rx: 14px;
+    ry: 29px;
+  }
+  96.5%,
+  97.5% {
+    rx: 16px;
+    ry: 4px;
+  }
+}
+
+/* Knocked back, then a wobble. */
+@keyframes knock {
+  20% {
+    translate: 12px 0;
+  }
+  45% {
+    translate: -4px 0;
+  }
+  70% {
+    translate: 3px 0;
+  }
+}
+
+@keyframes flip {
+  from {
+    background: transparent;
+    color: transparent;
+    transform: scaleY(0.2);
+  }
+}
+
+@keyframes fill {
+  from {
+    width: 0;
+  }
+}
+
+/* The loading screen (app/loading-rings.tsx) covers the stage. It stays the page's own colour for a
+   moment first, so a quick load doesn't flash dark. When it goes, the page opens in a growing circle. */
+@keyframes night {
+  from {
+    background: var(--background);
+  }
+}
+
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes iris {
+  from {
+    clip-path: circle(0 at 50% 42vh);
+  }
+  to {
+    clip-path: circle(150vmax at 50% 42vh);
+  }
+}
+
+#stage {
+  position: relative;
+  min-height: 100svh;
+}
+
+.loading {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  overflow: hidden;
+  background: var(--deep);
+  animation: night 0.15s 0.15s backwards;
+}
+.loading > * {
+  animation: appear 0.2s 0.15s backwards;
+}
+.loading[data-now],
+.loading[data-now] > * {
+  animation: none;
+}
+
+html[data-opening] #stage {
+  background: var(--deep);
+}
+html[data-opening] #page {
+  background: var(--background);
+  animation: iris 0.95s cubic-bezier(0.6, 0, 0.25, 1) backwards;
+}
+
+/* People who ask their system for less motion get none of the pulsing, fading or sliding. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* What can be clicked: a checkered button, underlined text, or a card that darkens. Red means
+   poisoned: solid red only for the line shown after an answer, a red tint for the line being pointed
+   at or picked, the same for every line. Buttons that are answers to a drill or a study question all
+   use .btn, so neither looks like the right one: never give one answer a different style. */
 @layer base {
+  .dk {
+    background: var(--background);
+    color: var(--foreground);
+  }
   button:not(:disabled),
   summary,
   label:has(input:not(:disabled)) {
@@ -47,27 +269,475 @@ body {
   }
   input[type="radio"],
   input[type="checkbox"] {
-    accent-color: var(--color-indigo-700);
+    accent-color: var(--foreground);
+    width: 1.15rem;
+    height: 1.15rem;
+    flex: none;
+  }
+  :focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 3px;
+  }
+  [tabindex="-1"]:focus {
+    outline: none;
+  }
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
   }
 }
 
 @layer components {
+  .wrap {
+    width: 100%;
+    padding-inline: var(--side);
+  }
+  .title {
+    font-size: clamp(36px, 4.6vw, 64px);
+    font-weight: 500;
+    line-height: 1.03;
+    letter-spacing: -0.03em;
+    overflow-wrap: break-word;
+  }
+  .title-sm {
+    font-size: clamp(32px, 3.4vw, 48px);
+    font-weight: 500;
+    line-height: 1.06;
+    letter-spacing: -0.03em;
+    overflow-wrap: break-word;
+  }
+  .heading {
+    font-size: clamp(25px, 2.6vw, 34px);
+    font-weight: 500;
+    line-height: 1.1;
+    letter-spacing: -0.03em;
+  }
+  .heading-lg {
+    font-size: clamp(28px, 3.4vw, 44px);
+    font-weight: 500;
+    line-height: 1.08;
+    letter-spacing: -0.03em;
+  }
+  .cap {
+    font-family: var(--font-mono), monospace;
+    font-size: 0.9rem;
+    line-height: 1.4;
+    text-transform: uppercase;
+  }
+  .panel {
+    border-radius: 10px;
+    background: var(--paper);
+  }
+  .field {
+    min-height: 48px;
+    width: 100%;
+    border: 1px solid var(--edge);
+    border-radius: 6px;
+    background: var(--paper);
+    padding: 8px 12px;
+    font-size: 1rem;
+  }
+
+  /* The frame is a checkerboard drawn in the border; its squares double in size on hover. */
   .btn,
   .btn-quiet {
-    @apply inline-block rounded-md border border-indigo-700 px-4 py-2 text-center font-medium;
-    @apply focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600;
-    @apply disabled:cursor-not-allowed disabled:opacity-50;
+    --fill: var(--foreground);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 54px;
+    padding: 8px 22px;
+    border: 6px solid transparent;
+    border-radius: 8px;
+    background:
+      linear-gradient(var(--fill), var(--fill)) padding-box,
+      repeating-conic-gradient(var(--dither) 0 25%, var(--dither-2) 0 50%) 0 0 / 4px 4px border-box;
+    color: var(--background);
+    font-family: var(--font-mono), monospace;
+    font-size: 0.94rem;
+    font-weight: 500;
+    line-height: 1.35;
+    text-align: center;
+    text-transform: uppercase;
+    text-decoration: none;
+    transition:
+      transform 0.15s,
+      background-size 0.2s;
   }
-  .btn {
-    @apply bg-indigo-700 text-white hover:bg-indigo-800 dark:border-indigo-600 dark:bg-indigo-600 dark:hover:bg-indigo-500;
+  .btn:not(:disabled):hover,
+  .btn-quiet:not(:disabled):hover {
+    background-size: auto, 8px 8px;
+  }
+  .btn:not(:disabled):active,
+  .btn-quiet:not(:disabled):active {
+    transform: scale(0.97);
+  }
+  .btn:disabled,
+  .btn-quiet:disabled {
+    cursor: not-allowed;
+    opacity: 0.55;
   }
   .btn-quiet {
-    @apply bg-white text-indigo-700 hover:bg-indigo-50 dark:border-indigo-400 dark:bg-zinc-900 dark:text-indigo-300 dark:hover:bg-indigo-950;
+    --fill: var(--wash);
+    color: var(--foreground);
   }
+  .btn-quiet:not(:disabled):not(:hover) {
+    background: none;
+  }
+  .btn-sm {
+    min-height: 44px;
+    padding: 4px 14px;
+    border-width: 5px;
+    font-size: 0.85rem;
+  }
+
   .link {
-    @apply text-indigo-700 underline underline-offset-4 hover:text-indigo-900 dark:text-indigo-300 dark:hover:text-indigo-200;
+    text-decoration: underline;
+    text-decoration-thickness: 1px;
+    text-underline-offset: 4px;
   }
-  .link-nav {
-    @apply text-indigo-700 hover:underline dark:text-indigo-300;
+  .link:hover {
+    text-decoration-thickness: 2px;
+  }
+
+  .nav-item {
+    display: flex;
+    min-height: 44px;
+    align-items: center;
+    gap: 8px;
+    border-radius: 6px;
+    padding-inline: 12px;
+    color: var(--muted);
+    font-family: var(--font-mono), monospace;
+    font-size: 0.9rem;
+    text-transform: uppercase;
+  }
+  .nav-item:hover {
+    background: var(--wash);
+    color: var(--foreground);
+  }
+  .nav-item[aria-current],
+  .nav-item[aria-expanded="true"] {
+    background: var(--wash);
+    color: var(--foreground);
+  }
+
+  /* Lines that can be picked. */
+  .line-number {
+    color: var(--muted);
+  }
+  .line-pick {
+    transition: background-color 0.12s;
+  }
+  .line-pick:hover {
+    background: color-mix(in oklab, #ff6b7f 20%, var(--paper));
+    box-shadow: inset 4px 0 #ff6b7f;
+  }
+  .line-pick[aria-pressed="true"] {
+    background: color-mix(in oklab, #ff6b7f 32%, var(--paper));
+    box-shadow: inset 0 0 0 2px var(--red);
+  }
+  .line-pick:is(:hover, [aria-pressed="true"]) .line-number {
+    color: var(--foreground);
+  }
+  .line-pick:focus-visible {
+    outline-color: var(--red);
+    outline-offset: -3px;
+  }
+  .line-poisoned {
+    background: var(--red);
+    color: var(--red-ink);
+    box-shadow: inset 0 0 0 2px var(--foreground);
+  }
+  .line-poisoned .line-number {
+    color: inherit;
+    font-weight: 700;
+  }
+
+  /* The header floats over the page, so every page starts below it (--clear). It takes no height itself. */
+  .top {
+    position: relative;
+    z-index: 30;
+    height: 0;
+  }
+  .top-bar {
+    --fill: var(--bar);
+    --wash: #2b4152;
+    width: calc(100% - 24px);
+    margin: 12px auto 0;
+    border-radius: 10px;
+    padding: 4px 5px 5px;
+    box-shadow: 0 14px 28px -16px rgb(0 0 0 / 0.6);
+  }
+  @media (min-width: 861px) {
+    .top {
+      position: sticky;
+      top: 12px;
+    }
+    .top-bar {
+      width: max-content;
+    }
+  }
+  .clear {
+    padding-top: var(--clear);
+  }
+
+  /* A window with a checkered frame, like the buttons'. */
+  .frame {
+    border: 6px solid transparent;
+    background:
+      linear-gradient(var(--fill), var(--fill)) padding-box,
+      repeating-conic-gradient(#000 0 25%, #5f7482 0 50%) 0 0 / 4px 4px border-box;
+  }
+  .win {
+    --fill: var(--paper);
+    overflow: hidden;
+    border-radius: 12px;
+  }
+
+  /* Half words, half dark panel. */
+  .split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .split-text {
+    position: relative;
+    display: grid;
+    align-content: center;
+    justify-items: start;
+    gap: 22px;
+    padding: var(--clear) var(--gut) 44px var(--side);
+  }
+  .split-art {
+    position: relative;
+    overflow: hidden;
+  }
+  @media (min-width: 861px) {
+    .split {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      min-height: min(100svh, 860px);
+    }
+    .split-tall {
+      min-height: 100svh;
+    }
+    .split-text {
+      padding-bottom: 130px;
+    }
+  }
+
+  /* A dark area with faint text all over it (app/text-field.tsx). The text stays put as the page scrolls. */
+  .field-box {
+    position: relative;
+  }
+  .field-art {
+    position: absolute;
+    inset: 0;
+  }
+  .field-art canvas {
+    position: sticky;
+    top: 0;
+    display: block;
+    width: 100%;
+    height: 100svh;
+    max-height: 100%;
+  }
+  .field-box > :not(.field-art) {
+    position: relative;
+  }
+  /* Its cards step to the right, one after the other. */
+  .steps {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+  .steps > li {
+    border-radius: 6px;
+    background: var(--background);
+  }
+  .steps > li:nth-child(4n + 2),
+  .steps > li:nth-child(4n) {
+    margin-left: clamp(12px, 4vw, 60px);
+  }
+  .steps > li:nth-child(4n + 3) {
+    margin-left: clamp(24px, 8vw, 120px);
+  }
+  .step-link {
+    display: grid;
+    gap: 4px;
+    border-radius: 6px;
+    padding: 12px 14px;
+    transition: background-color 0.15s;
+  }
+  .step-link:hover {
+    background: var(--wash);
+  }
+
+  /* The title stays on the left while the list goes by on the right. */
+  .sheet {
+    display: grid;
+    align-content: start;
+    gap: 30px clamp(30px, 6vw, 90px);
+    grid-template-columns: minmax(0, 1fr);
+    padding: var(--clear) var(--side) 70px;
+  }
+  .sheet-side {
+    display: grid;
+    align-content: start;
+    justify-items: start;
+    gap: 16px;
+  }
+  @media (min-width: 861px) {
+    .sheet {
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr);
+    }
+    .sheet-side {
+      position: sticky;
+      top: var(--clear);
+      align-self: start;
+    }
+  }
+  .group-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 2px 16px;
+    border-radius: 4px;
+    background: var(--foreground);
+    padding: 9px 14px;
+    color: var(--background);
+  }
+  .row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 2px 12px;
+    border-bottom: 1px solid var(--line);
+    padding: 16px 14px;
+    transition:
+      background-color 0.15s,
+      padding 0.2s;
+  }
+  .row:hover {
+    background: var(--wash);
+    padding-inline: 20px 8px;
+  }
+  .row-dots {
+    display: none;
+    border-bottom: 2px dotted var(--edge);
+    transform: translateY(-4px);
+  }
+  @media (min-width: 560px) {
+    .row {
+      grid-template-columns: auto minmax(20px, 1fr) auto;
+    }
+    .row-dots {
+      display: block;
+    }
+  }
+
+  /* A drill, and a study question: the file in a dark panel on the right, everything else on the left. */
+  .round {
+    display: grid;
+    grid-template: "ask" "files" "act" / minmax(0, 1fr);
+  }
+  .round-ask {
+    grid-area: ask;
+    display: grid;
+    align-content: start;
+    gap: 20px;
+    padding: var(--clear) var(--gut) 28px var(--side);
+  }
+  .round-act {
+    grid-area: act;
+    padding: 24px var(--gut) 60px var(--side);
+  }
+  .round-files {
+    grid-area: files;
+    padding: 24px clamp(16px, 3.4vw, 46px);
+  }
+  .round-idle {
+    display: none;
+  }
+  @media (min-width: 861px) {
+    .round {
+      grid-template: "ask files" auto "act files" 1fr / minmax(0, 1fr) minmax(0, 1.12fr);
+      min-height: 100svh;
+    }
+    .round-act {
+      padding-top: 0;
+    }
+    .round-files {
+      padding-block: var(--clear) 60px;
+    }
+    .round-files .win {
+      position: sticky;
+      top: 130px;
+    }
+    .round-idle {
+      display: block;
+      grid-area: files;
+    }
+  }
+  .choices {
+    display: grid;
+    gap: 10px;
+    width: 100%;
+  }
+  @media (min-width: 861px) {
+    .choices {
+      max-width: 330px;
+    }
+  }
+
+  /* The stream of text turning into bits (app/byte-stream.tsx). */
+  .stream {
+    position: relative;
+    overflow: hidden;
+    height: clamp(300px, 90vw, 480px);
+  }
+  .stream canvas {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+  }
+  .stream svg {
+    position: absolute;
+    top: 50%;
+    right: clamp(20px, 6%, 80px);
+    width: clamp(110px, 32%, 230px);
+    height: auto;
+    transform: translateY(-54%);
+  }
+  @media (min-width: 861px) {
+    .stream {
+      position: absolute;
+      inset: 110px 0 50px;
+      height: auto;
+    }
+  }
+  /* The agent (app/agent-face.tsx) follows the pointer: its eyes slide across its face. */
+  .face-look {
+    transform: translate(calc(var(--look-x, 0) * 22px), calc(max(var(--look-y, 0), 0) * 32px + min(var(--look-y, 0), 0) * 24px));
+  }
+  .face-eye {
+    animation: blink 5s infinite;
+  }
+  .face-cross {
+    visibility: hidden;
+  }
+  /* A poisoned line is running into the agent: crosses for eyes until it has passed. */
+  .stream[data-hit] svg {
+    animation: knock 0.5s ease-out;
+  }
+  .stream[data-hit] .face-look {
+    transform: none; /* knocked out: it stops looking at the pointer */
+  }
+  .stream[data-hit] .face-eye {
+    display: none;
+  }
+  .stream[data-hit] .face-cross {
+    visibility: visible;
   }
 }

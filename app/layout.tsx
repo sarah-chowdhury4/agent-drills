@@ -2,6 +2,10 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import Link from "next/link";
 import { AccountMenu } from "./account-menu";
+import { AgentFace } from "./agent-face";
+import { AgentGaze } from "./agent-gaze";
+import { NavLinks } from "./nav-links";
+import { SolvedStrip } from "./solved-strip";
 import { WarmUp } from "./warm-up";
 import "./globals.css";
 
@@ -35,27 +39,39 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <script src="/trusted-types.js" />
       </head>
       <body className="min-h-full flex flex-col">
-        <header className="flex items-center justify-between gap-4 border-b border-zinc-200 px-4 py-3 sm:px-6 dark:border-zinc-800">
-          <Link href="/" className="font-semibold">
-            AgentDrills
-          </Link>
-          <nav className="flex items-center gap-4 text-sm">
-            <Link href="/drills" className="link-nav">
-              Drills
-            </Link>
-            <AccountMenu />
-          </nav>
+        <header className="top">
+          <div className="top-bar frame dk">
+            <div className="flex flex-wrap items-center gap-x-1">
+              <Link href="/" className="flex min-h-11 w-full items-center gap-2.5 pl-1.5 pr-3 font-semibold min-[561px]:w-auto">
+                <AgentFace className="h-[30px] w-8" />
+                AgentDrills
+              </Link>
+              <nav aria-label="Main" className="flex flex-wrap items-center">
+                <NavLinks />
+                <AccountMenu />
+              </nav>
+            </div>
+            <SolvedStrip />
+          </div>
         </header>
-        {children}
-        <footer className="flex flex-wrap gap-4 border-t border-zinc-200 px-4 py-4 text-xs text-zinc-500 sm:px-6 dark:border-zinc-800">
-          <span>All data in the drills is made up.</span>
-          <Link href="/privacy" className="link">
-            Privacy
-          </Link>
-          <a href="https://github.com/sarah-chowdhury4/agent-drills" className="link" target="_blank" rel="noopener noreferrer">
-            Source code
-          </a>
+        {/* The loading screen covers the stage, and the page opens over it (globals.css). */}
+        <div id="stage" className="flex flex-1 flex-col">
+          <div id="page" className="flex flex-1 flex-col">
+            {children}
+          </div>
+        </div>
+        <footer className="border-t border-line text-sm text-muted">
+          <div className="wrap flex flex-wrap items-center gap-x-6 gap-y-2 py-6">
+            <span>All data in the drills is made up.</span>
+            <Link href="/privacy" className="link">
+              Privacy
+            </Link>
+            <a href="https://github.com/sarah-chowdhury4/agent-drills" className="link" target="_blank" rel="noopener noreferrer">
+              Source code
+            </a>
+          </div>
         </footer>
+        <AgentGaze />
         <WarmUp />
       </body>
     </html>

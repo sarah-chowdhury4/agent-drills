@@ -19,7 +19,7 @@ This is the master build plan; there is no other copy. Start Claude Code in the 
   - **Usefulness and impact:** a specific user, the problem shown clearly, proof the app makes their day faster or better
   - **Creativity and storytelling**
 - Craft and execution covers the repo and README directly, so treat code organisation and the README as graded work, not afterthoughts.
-- **Product:** AgentDrills, a training app for developers who use AI coding agents. Players review realistic repo files (README, diff, skill file, AGENTS.md, MCP config) and find poisoned lines, or decide whether to approve an agent's action, then see a replay of what the agent would have done. Content comes from real advisories and techniques, drafted by Amazon Bedrock and approved by a human editor.
+- **Product:** AgentDrills, a training app for developers who use AI coding agents. Players review realistic repo files (README, diff, skill file, AGENTS.md, MCP config) and find poisoned lines, or decide whether to approve an agent's action, then see a replay of what the agent would have done. Content comes from real advisories and techniques, drafted by Amazon Bedrock, checked automatically by code and a second AI review, and published without waiting for a person; an editor can withdraw any drill (changed Dec 25: one owner can't approve every drill every week).
 - **The developer** works on Windows (PowerShell 7) but everything must also work on macOS and Linux.
 - **Repo folder:** `AgentDrills/` is the repo root. It starts with `.gitignore`, `.gitattributes`, `LICENSE` (MIT) and `docs/proof/build-log.md`. The Next.js app is created in it with `--no-src-dir`, so app code lives in `app/`, not `src/app/`. The npm package name is `agentdrills` (npm names can't have capitals).
 
@@ -48,9 +48,9 @@ This is the master build plan; there is no other copy. Start Claude Code in the 
 9. **Signed-out access for judges.** The rules require the app to be reachable by judges *and an AI scoring system*, which likely can't sign in. The landing page and the hero drill must work with no account (guest mode). Guest attempts are not stored. Everything else may need sign-in.
 10. **Factual, not disparaging.** The terms ban submissions that are "offensive or disparaging" or harm others' reputation. Drills, the landing page and generated text describe real advisories factually and neutrally; no mocking or blaming named vendors. The generation prompt must say so.
 11. **Video-safe hero drill.** The demo video can't show third-party trademarks without permission. The hero drill (`is_hero = true`) must use made-up tool, company and package names and no real logos.
-12. **Code freeze is Dec 31, 2026 (the `mvp` tag).** The study runs on production Jan 1–6, so the drill player, scoring and tests must not change mid-study, or results stop being comparable. After the code freeze: drills approved through the editor queue, docs, and fixes for what breaks the demo or the study (list any deployed fix in the README's Limitations). **Content freeze is Jan 8** (tag `freeze`): after that, only demo-breaking fixes.
+12. **Code freeze is Dec 31, 2026 (the `mvp` tag).** The study runs on production Jan 1–6, so the drill player, scoring and tests must not change mid-study, or results stop being comparable. After the code freeze: new drills (published automatically or approved at `/editor`), docs, and fixes for what breaks the demo or the study (list any deployed fix in the README's Limitations). **Content freeze is Jan 8** (tag `freeze`): after that, only demo-breaking fixes.
 13. **Git checkpoints:** `git status` (only small, intended files), `git add -A`, `git commit -m "WORKING: ..."`, `git push`. Never `git commit -am`: it skips new files. Tags: `day1`, `pipeline`, `mvp`, `freeze`, `final`, each pushed with `git push origin <tag>`. M3 and M4 happen on the branch `feature/pipeline` and are merged into `main` only when they work.
-14. **Safety rules are code, with tests.** Every rule the product claims (fake data only, unsafe drafts rejected, players see approved drills only, guests write nothing) is enforced in code or RLS and has a test that would fail if the rule broke. Asking a prompt to behave is not enforcement.
+14. **Safety rules are code, with tests.** Every rule the product claims (fake data only, unsafe drafts rejected, nothing published unless its review ran and passed, players see approved drills only, guests write nothing) is enforced in code or RLS and has a test that would fail if the rule broke. Asking a prompt to behave is not enforcement.
 15. **Scripts:** helper scripts (seeding, setting the editor role, the demo account, reports) are Node/TypeScript scripts run with `npm run ...`, so they work on every OS with no pairs. Only `check-setup` and `health-check` exist as `.ps1` + `.sh` pairs, because they must run before Node is confirmed. The `.sh` files stay compatible with bash 3.2 and BSD awk (macOS defaults): no associative arrays, no `${var,,}`, no `mapfile`, no GNU-only flags.
 
 ## Verified commands (from the Amplify Gen 3 docs, Dec 2026)
@@ -146,7 +146,7 @@ assessment_responses(id PK, user_id, item_id, phase text check (phase in ('pre',
 
 **RLS rules:**
 - Players read `drills` where `status = 'approved'` only.
-- Editors read and write all drills and `source_items`.
+- Editors read and write all drills and `source_items`. They read `drill_checks` (what the automatic review decided); only the job writes it.
 - Users read and write only their own `user_tools`, `attempts`, `assessment_responses` and `profiles`. Editors can also read `attempts`, `assessment_responses` and `profiles` for review and the study report.
 - `profiles.role` is never writable by a client (column grants leave it out); only `npm run set-editor` changes it, as service_role.
 - Guests (`anon`) read only the approved hero drill and the `tools` catalog.
@@ -254,7 +254,8 @@ assessment_responses(id PK, user_id, item_id, phase text check (phase in ('pre',
 - [x] The generation prompt lives in `prompts/generate-drill.md`. It requires our own words, fake data only, a realistic developer context, a clear single answer, one lesson, and a neutral, factual tone about any real vendor (no blame or mockery).
 - [x] Editor queue page: list drafts, preview as a player would see it, edit JSON fields, approve, reject with a note. (`/editor`; review notes go to the editor-only `drill_reviews` table, and `drills.editor_notes` is no longer readable by players.)
 - [x] Schedule the weekly run using the answer to Q1. (Workflow written; it stays off until the AWS role and repository variables exist.)
-- [x] Safety tests, with Bedrock mocked: an unsafe draft (a real-looking key, a non-`example.com` URL) is auto-rejected and never saved as `draft`; a failed Bedrock call is logged and the run continues; a `draft` drill never appears to a player or guest until an editor approves it.
+- [x] Safety tests, with Bedrock mocked: an unsafe draft (a real-looking key, a non-`example.com` URL) is auto-rejected and never saved as `draft`; a failed Bedrock call is logged and the run continues; a `draft` drill never appears to a player or guest until it is published (by its automatic review or an editor).
+- [x] **Automatic publishing** (added Dec 25): a draft that passes the checks gets a second AI review (`jobs/generate/review.mjs`, `prompts/review-drill.md`). A pass is published at once; a fail or a review that can't run stays at `/editor` with the reason, in `drill_checks`. The review's cost counts inside the run's limit. `/editor` lists these drills with **Unpublish**; `GENERATE_AUTO_PUBLISH=false` turns it off. Tests: `tests/review.test.ts`, and Unpublish in `tests/rls.integration.test.ts`.
 - [ ] All of M3 and M4 happens on `feature/pipeline`; merge into `main` only after these tests pass.
 - [x] **Acceptance:** a full run from source item to approved drill shows in the player app; a failed Bedrock call doesn't crash the job; a cost-per-run figure appears in the logs. (Dec 16, local stack: Opus 4.6 drafted from a malicious-npm-package advisory, the draft passed every check first time, the editor approved it at `/editor` and it was played in Drills; the run logged `tokens in 2705, out 678; cost $0.0335`. Earlier runs refused by Bedrock (403) and one rejected schema (400) each logged one line and finished normally.)
 
@@ -282,11 +283,11 @@ assessment_responses(id PK, user_id, item_id, phase text check (phase in ('pre',
 - [ ] Landing page: what it is, the threat model, "Try a drill" (guest mode, no account) and "Sign in to the demo".
 - [ ] Production deploy (**ask first**). Playwright smoke test runs against production.
 - [ ] **Acceptance:** health check PASS; smoke test PASS, including the signed-out guest drill; CI green on all three systems; Basic-plan usage from `aws amplifygen3 app get` reported.
-- [ ] Code freeze: after the `mvp` tag, only drills approved through the editor queue, docs, and fixes for what breaks the demo or the study.
+- [ ] Code freeze: after the `mvp` tag, only new drills (automatic or approved at `/editor`), docs, and fixes for what breaks the demo or the study.
 
 ### M7: Content and README (Jan 1–7, code frozen)
 
-- [ ] Help reach 10–15 approved drills through the editor queue; polish the hero drill's content (not code) for the video, and copy its final JSON into `data/drills/`.
+- [ ] Help reach 10–15 live drills (automatic, plus held drafts approved at `/editor`); polish the hero drill's content (not code) for the video, and copy its final JSON into `data/drills/`.
 - [ ] README final. Written for strangers in standard README tone: never address the developer, never mention reviews or this plan. Paths are location-neutral (no drive letters or personal folders). Sections:
   - First screen: name, a one-line hook, the hero image (`docs/assets/hero.png`), a link row (live app, video, article), a badge row (CI, category, Built with AWS Amplify, licence)
   - The problem

@@ -38,7 +38,7 @@ export function ReadMore({ drillId, attack, signedIn, behindButton = false }: { 
   if (!explainers.length && !technical.length) return null;
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="btn-quiet w-full px-4 py-2.5">
+      <button type="button" onClick={() => setOpen(true)} className="btn-quiet w-full">
         Read more
       </button>
     );
@@ -49,17 +49,17 @@ export function ReadMore({ drillId, attack, signedIn, behindButton = false }: { 
       <a href={l.url} target="_blank" rel="noopener noreferrer" onClick={() => opened(l.url)} className="link">
         {l.title}
       </a>{" "}
-      <span className="text-zinc-500">({l.publisher})</span>
+      <span className="text-muted">({l.publisher})</span>
     </li>
   );
 
   return (
-    <section ref={list} tabIndex={-1} aria-labelledby={`read-more-${drillId}`} className="space-y-2 text-left text-sm leading-6 outline-none">
-      <h3 id={`read-more-${drillId}`} className="font-semibold">Read more</h3>
+    <section ref={list} tabIndex={-1} aria-labelledby={`read-more-${drillId}`} className="space-y-2 text-left leading-6 outline-none">
+      <h2 id={`read-more-${drillId}`} className="font-semibold">Read more</h2>
       {explainers.length > 0 && <ul className="list-disc space-y-1 pl-5">{explainers.map(item)}</ul>}
       {technical.length > 0 && (
         <details open={behindButton || !explainers.length}>
-          <summary className="cursor-pointer text-zinc-600 dark:text-zinc-400">Technical details</summary>
+          <summary className="flow-root cursor-pointer py-2 text-muted">Technical details</summary>
           <ul className="mt-1 list-disc space-y-1 pl-5">{technical.map(item)}</ul>
         </details>
       )}

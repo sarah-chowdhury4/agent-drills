@@ -32,23 +32,23 @@ export function ChangePassword() {
 
   return (
     <section aria-labelledby="password-heading" className="space-y-4">
-      <h2 id="password-heading" className="text-lg font-semibold">Change password</h2>
+      <h2 id="password-heading" className="heading">Change password</h2>
       <form onSubmit={onSubmit} className="flex max-w-sm flex-col gap-4">
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-1.5">
           Current password
           <input name="current" type="password" autoComplete="current-password" required className={INPUT} />
         </label>
-        <label className="flex flex-col gap-1 text-sm">
+        <label className="flex flex-col gap-1.5">
           New password
           <input name="new" type="password" autoComplete="new-password" minLength={10} required className={INPUT} />
-          <span className="text-xs text-zinc-500">At least 10 characters.</span>
+          <span className="text-sm text-muted">At least 10 characters.</span>
         </label>
         {message && (
-          <p role={message.ok ? "status" : "alert"} className={`text-sm ${message.ok ? "text-green-800 dark:text-green-300" : "text-red-800 dark:text-red-300"}`}>
+          <p role={message.ok ? "status" : "alert"} className={`text-sm ${message.ok ? "text-go" : "text-rose-700 dark:text-rose-400"}`}>
             {message.text}
           </p>
         )}
-        <button type="submit" disabled={busy} className="btn self-start px-4 py-2">
+        <button type="submit" disabled={busy} className="btn self-start">
           {busy ? "Changing…" : "Change password"}
         </button>
       </form>
